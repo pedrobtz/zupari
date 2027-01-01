@@ -1,0 +1,22 @@
+Leave the interrupt-blocked section before raising an error.
+
+pari_realloc_ip() raised e_MEM between BLOCK_SIGINT_START and BLOCK_SIGINT_END.
+The jump skipped the second, so every later interrupt was only noted and never
+acted upon.
+
+Test: selftest "a failed realloc leaves interrupts unblocked".
+
+--- a/src/headers/pariinl.h
++++ b/src/headers/pariinl.h
+@@ -1218,9 +1218,9 @@ pari_realloc_ip(void **pointer, size_t size)
+   BLOCK_SIGINT_START;
+   if (!*pointer) tmp = (char *) malloc(size);
+   else tmp = (char *) realloc(*pointer,size);
+-  if (!tmp) pari_err(e_MEM);
+-  *pointer = tmp;
++  if (tmp) *pointer = tmp;
+   BLOCK_SIGINT_END;
++  if (!tmp) pari_err(e_MEM);
+ }
+ 
+ INLINE void*

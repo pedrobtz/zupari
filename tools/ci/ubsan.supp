@@ -1,0 +1,6 @@
+# GP's interpreter keeps every function it can call in one table, and calls it
+# with long in place of pointers (closure_eval() in eval.c; hash tables and
+# sorting do the same with their callbacks). Clang's `function` check reports
+# each such call. CRAN's clang-UBSAN has the check off; the clang-asan
+# container has it on. No other check is suppressed.
+function:vendor/pari

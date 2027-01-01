@@ -15,6 +15,8 @@ Description: Number theory in exact arithmetic through the 'PARI' library
     name. Values stay in 'PARI' behind handles, and a conversion to an R
     type that would not be exact is an error.
 License: GPL (>= 2)
+Copyright: The bundled PARI library is copyright of the PARI group and
+    others; see the file COPYRIGHTS.
 URL: https://pedrobtz.github.io/zupari/,
     https://github.com/pedrobtz/zupari
 BugReports: https://github.com/pedrobtz/zupari/issues

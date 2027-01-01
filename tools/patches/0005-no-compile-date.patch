@@ -1,0 +1,18 @@
+Do not compile the date into the library.
+
+__DATE__ makes two builds of the same source differ, and compilers warn about
+it under -Wdate-time. paricfg.h supplies a fixed text.
+
+Test: tools/ci/check-symbols.sh (two builds aside, __DATE__ is absent from the
+vendored tree).
+
+--- a/src/language/paricfg.c
++++ b/src/language/paricfg.c
+@@ -18,6 +18,6 @@ const char *paricfg_version = PARIVERSION;
+ const char *paricfg_buildinfo = PARIINFO;
+ const long  paricfg_version_code = PARI_VERSION_CODE;
+ const char *paricfg_vcsversion = PARI_VCSVERSION;
+-const char *paricfg_compiledate = __DATE__;
++const char *paricfg_compiledate = PARI_COMPILE_DATE;
+ const char *paricfg_mt_engine = PARI_MT_ENGINE;
+ const char *paricfg_gphelp = GPHELP;

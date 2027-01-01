@@ -1,0 +1,59 @@
+Measure the C stack by the frame's address, not by a local variable's.
+
+AddressSanitizer on Linux keeps local variables in heap memory, to find uses
+after return. The address of one then says nothing about the stack: PARI's
+check for deep recursion never fired, and endless recursion in GP was a
+segmentation fault instead of an error. The bridge measures the same way.
+
+Test: selftest "endless recursion" under AddressSanitizer on Linux.
+
+--- a/src/language/anal.h
++++ b/src/language/anal.h
+@@ -28,6 +28,13 @@ void compile_varerr(const char *str);
+ 
+ #ifdef STACK_CHECK
+ extern THREAD void *PARI_stack_limit;
++/* Where the C stack is now. The address of the local variable x will not do
++ * under AddressSanitizer, which may keep x elsewhere. */
++#ifdef __GNUC__
++#  define PARI_STACK_TOP(x) __builtin_frame_address(0)
++#else
++#  define PARI_STACK_TOP(x) ((void*)&(x))
++#endif
+ #endif
+ 
+ extern entree  **varentries;
+--- a/src/language/compile.c
++++ b/src/language/compile.c
+@@ -2167,7 +2167,7 @@ compilenode(long n, int mode, long flag)
+ {
+   long x,y;
+ #ifdef STACK_CHECK
+-  if (PARI_stack_limit && (void*) &x <= PARI_stack_limit)
++  if (PARI_stack_limit && PARI_STACK_TOP(x) <= PARI_stack_limit)
+     pari_err(e_MISC, "expression nested too deeply");
+ #endif
+   if (n<0) pari_err_BUG("compilenode");
+@@ -2695,7 +2695,7 @@ optimizenode(long n)
+ {
+   long x,y;
+ #ifdef STACK_CHECK
+-  if (PARI_stack_limit && (void*) &x <= PARI_stack_limit)
++  if (PARI_stack_limit && PARI_STACK_TOP(x) <= PARI_stack_limit)
+     pari_err(e_MISC, "expression nested too deeply");
+ #endif
+   if (n<0)
+--- a/src/language/eval.c
++++ b/src/language/eval.c
+@@ -886,8 +886,9 @@ closure_eval(GEN C)
+   long j, nbmvar=0, nblvar=0, nblock=0;
+   long pc, t;
+ #ifdef STACK_CHECK
+-  GEN stackelt;
+-  if (PARI_stack_limit && (void*) &stackelt <= PARI_stack_limit)
++  GEN stackelt = NULL;
++  (void)stackelt;
++  if (PARI_stack_limit && PARI_STACK_TOP(stackelt) <= PARI_stack_limit)
+     pari_err(e_MISC, "deep recursion");
+ #endif
+   t = trace_push(0, C);

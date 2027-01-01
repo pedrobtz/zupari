@@ -1,0 +1,20 @@
+Test the length before reading the word.
+
+muliifft_spliti() cuts an integer into blocks. For a block of zero words it
+read one word past the end of the block before it looked at the length, and for
+the last block that word is past the end of the integer. The value never
+changed the result.
+
+Test: the replay of upstream's "ispower" under AddressSanitizer.
+
+--- a/src/kernel/none/mp.c
++++ b/src/kernel/none/mp.c
+@@ -1515,7 +1515,7 @@ muliifft_spliti(GEN a, long na, long bs, long n, long mod)
+     {
+       long m = minss(bs, na), v=0;
+       GEN zp, aa=ap-m+1;
+-      while (!*aa && v<m) {aa++; v++;}
++      while (v<m && !*aa) {aa++; v++;}
+       zp = z+m-v+1;
+       for (j=v; j < m; j++)
+         *zp-- = *ap--;

@@ -49,3 +49,6 @@ po/*~
 
 # Claude Code local settings
 .claude/settings.local.json
+
+# Written by configure from src/Makevars.in
+/src/Makevars

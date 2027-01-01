@@ -1,0 +1,23 @@
+#!/bin/sh
+# Writes src/Makevars. PARI's source, like upstream's own build of it, is
+# compiled without type-based alias analysis where the compiler can turn it off.
+# Everything else that differs by platform is decided by the C preprocessor in
+# src/vendor/pari/generated/paricfg.h.
+: "${R_HOME=`R RHOME`}"
+CC=`"${R_HOME}/bin/R" CMD config CC`
+CFLAGS=`"${R_HOME}/bin/R" CMD config CFLAGS`
+
+dir=`mktemp -d 2>/dev/null || echo conftest.dir`
+mkdir -p "$dir"
+echo 'int main(void) { return 0; }' > "$dir/t.c"
+if ${CC} ${CFLAGS} -Werror -fno-strict-aliasing -c "$dir/t.c" -o "$dir/t.o" \
+    >/dev/null 2>&1; then
+  flags=-fno-strict-aliasing
+else
+  flags=
+fi
+rm -rf "$dir"
+
+sed -e '/^# configure turns/d' -e "s/@ZUPARI_CFLAGS@/$flags/" \
+  src/Makevars.in > src/Makevars
+echo "PARI flags: ${flags:-none}"

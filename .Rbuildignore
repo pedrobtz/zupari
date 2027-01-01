@@ -14,3 +14,7 @@
 ^_pkgdown\.yml$
 ^docs$
 ^pkgdown$
+^tools$
+^src/Makevars$
+^\.gitattributes$
+^nohup\.out$

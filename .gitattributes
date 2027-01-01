@@ -1,0 +1,7 @@
+# Byte for byte as imported: tools/vendor/checksums.sha256 covers both.
+src/vendor/** -text linguist-vendored
+tools/replay/corpus/** -text linguist-vendored
+tools/patches/*.patch -text
+*.sh text eol=lf
+configure text eol=lf
+cleanup text eol=lf

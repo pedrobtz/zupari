@@ -249,11 +249,22 @@ This is where the bugs will be. Each rule needs a test.
   from `src/functions`. All of that is run once at import time by a script
   in `tools/`, and the results are committed. The user's machine needs a
   C compiler and nothing else: no Perl, no `Configure`. An upstream build
-  runs Perl three times, for `pari.desc`, `init.h` and `default.h`. A build
-  from the committed results, without Perl, is untested.
-- **Configuration at install time** is reduced to what differs by
-  platform: word size, endianness, `mmap` or `VirtualAlloc`, and the
-  timer. A small `configure` and `configure.win` set those.
+  runs Perl three times, for `pari.desc`, `init.h` and `default.h`. Corrected
+  2027-01-01: the release tarball ships `init.h`, `default.h` and the parser
+  ready made, and the kernel files are concatenations, so the import needs no
+  Perl either.
+- **Configuration.** Decided 2027-01-01: the C preprocessor chooses what
+  differs by platform (word size, endianness, `mmap`, the timer) in one
+  committed `paricfg.h`, so nothing is probed on the user's machine. A small
+  `configure` only adds `-fno-strict-aliasing`, as upstream's build does,
+  because `R CMD check` warns when `Makevars` names such a flag. There is no
+  `configure.win`.
+- **Windows x64.** PARI redefines `long` as `long long` there, and upstream
+  widens the constants `1L` and `1UL` with a script before it builds. The
+  import does that once, and the one tree serves every platform.
+- **Compiled out.** Decided 2027-01-01: `system()` and pipes, `install()`,
+  GP's `getenv()` and `alarm()`. `default(secure, 1)` stays as a second
+  barrier, and for what it covers beyond these.
 - **Kernel.** Portable C at both levels (`none-none`). No assembly, so no
   per-architecture files and no trouble on arm64 or under UBSAN.
 - **Patches.** PARI is patched wherever its code is not correct or safe
@@ -268,7 +279,7 @@ This is where the bugs will be. Each rule needs a test.
   subset above, with its generated headers, is 9.7 MB unpacked and 2.6 MB
   as a `.tar.gz`: 177 C files and about 312,000 lines. CRAN's wall is 10 MB
   and under 5 MB is the aim (see `cran/cran-policy-summary.md`), so size is
-  not an obstacle. That the subset compiles by itself is not yet shown.
+  not an obstacle. The subset compiles by itself, without Perl (2027-01-01).
 - **Compile time.** The static library took 40 seconds on six cores, about
   3.6 minutes of processor time. The linked `.so` is 10 MB, which
   `R CMD check` will note as a large installed size.

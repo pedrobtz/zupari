@@ -1,0 +1,30 @@
+#!/bin/sh
+# The committed tree is what import.sh makes of the pinned tarball. Fails on a
+# hand edit, a stale checksum and a patch whose result was not committed.
+#
+#   tools/vendor/verify [tarball]
+set -eu
+root=$(cd "$(dirname "$0")/../.." && pwd)
+tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
+
+cd "$root"
+if command -v sha256sum >/dev/null 2>&1; then
+  sha256sum --quiet -c tools/vendor/checksums.sha256
+else
+  shasum -a 256 --quiet -c tools/vendor/checksums.sha256
+fi
+
+if [ $# -gt 0 ]; then tools/vendor/import.sh -o "$tmp" -t "$1"
+else tools/vendor/import.sh -o "$tmp"; fi
+status=0
+for f in src/vendor tools/replay/corpus tools/vendor/checksums.sha256 \
+    src/Makevars.in src/Makevars.win; do
+  # Objects of a local build are not part of the tree.
+  diff -r -x '*.o' "$tmp/$f" "$f" || status=1
+done
+
+version=$(awk -F'\t' '$1 == "pari" { print $2 }' tools/vendor/manifest.tsv)
+grep -q "PARI $version" inst/COPYRIGHTS ||
+  { echo "inst/COPYRIGHTS does not name PARI $version"; status=1; }
+[ "$status" = 0 ] && echo "ok: the vendored tree is PARI $version plus tools/patches"
+exit $status

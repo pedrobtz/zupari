@@ -1,0 +1,19 @@
+Compare GetFileAttributesA() with INVALID_FILE_ATTRIBUTES.
+
+Its result is 32 bits wide. ~0UL is 64 bits wide once the constants are widened
+for Windows x64, so the comparison was always true: every file "existed", and
+no name could be found for a temporary one.
+
+Test: selftest "name of a temporary file", on Windows.
+
+--- a/src/language/es.c
++++ b/src/language/es.c
+@@ -4870,7 +4870,7 @@ static int
+ pari_dir_exists(const char *s) { return mkdir(s, 0777); }
+ #elif defined(_WIN32)
+ static int
+-pari_file_exists(const char *s) { return GetFileAttributesA(s) != ~0UL; }
++pari_file_exists(const char *s) { return GetFileAttributesA(s) != INVALID_FILE_ATTRIBUTES; }
+ static int
+ pari_dir_exists(const char *s) { return mkdir(s); }
+ #else

@@ -1,0 +1,179 @@
+Add switches that compile out pipes and install(), and finish upstream's own
+switches for getenv() and alarm().
+
+GP source text can start programs (system, extern, externstr, fileextern, a
+file named *.gz, the pretty-printer), load a shared library (install), read
+the environment (getenv) and raise SIGALRM (alarm), which ends an R process
+that has no handler for it. PARI_NO_PIPES and PARI_NO_INSTALL are new; the rest
+follows from macros that generated/paricfg.h leaves undefined. On Windows,
+getenv() answered 0, "not defined", instead of refusing, alarm() ignored the
+switch, and start-up read the registry and changed the environment to find a
+PDF viewer. Each feature now raises e_ARCH.
+
+Test: selftest "blocked"; tools/ci/check-symbols.sh (no system, popen, dlopen,
+getenv, alarm or fork).
+
+--- a/src/language/default.c
++++ b/src/language/default.c
+@@ -993,9 +993,6 @@ init_help(void)
+ {
+   char *h = os_getenv("GPHELP");
+   if (!h) h = (char*)paricfg_gphelp;
+-#ifdef _WIN32
+-  win32_set_pdf_viewer();
+-#endif
+   if (h) h = pari_strdup(h);
+   return h;
+ }
+--- a/src/language/es.c
++++ b/src/language/es.c
+@@ -3363,9 +3363,11 @@ static THREAD long gp_file_serial;
+ #  ifdef __EMX__
+ #    include <process.h>
+ #  endif
+-#  define HAVE_PIPES
++#  ifndef PARI_NO_PIPES
++#    define HAVE_PIPES
++#  endif
+ #endif
+-#if defined(_WIN32)
++#if defined(_WIN32) && !defined(PARI_NO_PIPES)
+ #  define HAVE_PIPES
+ #endif
+ #ifndef O_RDONLY
+@@ -3628,6 +3630,7 @@ pari_close_files(void)
+   pari_infile = NULL;
+ }
+ 
++#ifdef HAVE_PIPES
+ static int
+ ok_pipe(FILE *f)
+ {
+@@ -3643,6 +3646,7 @@ ok_pipe(FILE *f)
+   } pari_ENDCATCH;
+   return 1;
+ }
++#endif
+ 
+ pariFILE *
+ try_pipe(const char *cmd, int fl)
+@@ -3695,6 +3699,9 @@ os_getenv(const char *s)
+ GEN
+ gp_getenv(const char *s)
+ {
++#ifndef HAS_GETENV
++  pari_err(e_ARCH,"getenv");
++#endif
+   char *t = os_getenv(s);
+   return t?strtoGENstr(t):gen_0;
+ }
+@@ -5091,7 +5098,7 @@ gp_fileextern(const char *s, const char *mode)
+   case 'r':
+ #ifndef HAVE_PIPES
+   pari_err(e_ARCH,"pipes");
+-  return NULL;/*LCOV_EXCL_LINE*/
++  return -1;/*LCOV_EXCL_LINE*/
+ #else
+     f = popen(s, "r");
+ #endif
+@@ -5100,7 +5107,7 @@ gp_fileextern(const char *s, const char *mode)
+   case 'w':
+ #ifndef HAVE_PIPES
+   pari_err(e_ARCH,"pipes");
+-  return NULL;/*LCOV_EXCL_LINE*/
++  return -1;/*LCOV_EXCL_LINE*/
+ #else
+     f = popen(s, "w");
+ #endif
+@@ -5117,9 +5124,11 @@ gp_fileclose(long n)
+ {
+   check_gp_file("fileclose", n);
+   if (DEBUGLEVEL) err_printf("fileclose(%ld)\n",n);
++#ifdef HAVE_PIPES
+   if (gp_file[n].type&mf_PIPE)
+     pclose(gp_file[n].fp);
+   else
++#endif
+     fclose(gp_file[n].fp);
+   pari_free((void*)gp_file[n].name);
+   gp_file[n].name = NULL;
+@@ -5279,7 +5288,7 @@ install0(const char *name, const char *lib)
+   return dlsym(handle, name);
+ }
+ #else
+-#  ifdef _WIN32
++#  if defined(_WIN32) && !defined(PARI_NO_INSTALL)
+ static HMODULE
+ try_LoadLibrary(const char *s)
+ { void *h = LoadLibrary(s); pari_free((void*)s); return h; }
+@@ -5326,7 +5335,7 @@ install0(const char *name, const char *lib)
+ #  else
+ static void *
+ install0(const char *name, const char *lib)
+-{ pari_err(e_ARCH,"install"); return NULL; }
++{ (void)name; (void)lib; pari_err(e_ARCH,"install"); return NULL; }
+ #endif
+ #endif
+ 
+--- a/src/language/gplib.c
++++ b/src/language/gplib.c
+@@ -1406,7 +1406,7 @@ closure_alarmer(GEN C, long s)
+   VOLATILE GEN x;
+   if (!s) { pari_alarm(0); return closure_evalgen(C); }
+   evalstate_save(&state);
+-#if !defined(HAS_ALARM) && !defined(_WIN32)
++#ifndef HAS_ALARM
+   pari_err(e_ARCH,"alarm");
+ #endif
+   pari_CATCH(CATCH_ALL) /* We need to stop the timer after any error */
+@@ -1424,7 +1424,7 @@ pari_alarm(long s)
+ {
+   if (s < 0) pari_err_DOMAIN("alarm","delay","<",gen_0,stoi(s));
+   if (s) timer_start(&ti_alarm);
+-#ifdef _WIN32
++#if defined(HAS_ALARM) && defined(_WIN32)
+   win32_alarm(s);
+ #elif defined(HAS_ALARM)
+   alarm(s);
+--- a/src/systems/mingw/mingw.c
++++ b/src/systems/mingw/mingw.c
+@@ -74,29 +74,6 @@ win32_set_codepage(void)
+   SetConsoleOutputCP( GetACP() );
+ }
+ 
+-void
+-win32_set_pdf_viewer(void)
+-{
+-  char *s = getenv("GP_PDF_VIEWER");
+-  if (!s)
+-  {
+-    HKEY handle;
+-    const char *key = "AcroExch.Document\\shell\\open\\command";
+-    const long SZ = 512;
+-    char str[SZ], *buf;
+-    int status;
+-    DWORD L = SZ;
+-
+-    (void)RegOpenKeyEx(HKEY_CLASSES_ROOT, key, 0, KEY_READ, &handle);
+-    status = RegQueryValueEx(handle, NULL, 0, NULL, (LPBYTE)str, &L);
+-    RegCloseKey(handle);
+-    if (status) return;
+-    buf = malloc(strlen(str)+16); /*must not be freed*/
+-    sprintf(buf,"GP_PDF_VIEWER=%s",str);
+-    putenv(buf);
+-  }
+-}
+-
+ extern int win32ctrlc, win32alrm;
+ static HANDLE hTimerQueue = NULL;
+ 
+--- a/src/systems/mingw/mingw.h
++++ b/src/systems/mingw/mingw.h
+@@ -18,7 +18,6 @@ void win32_ansi_fputs(const char* s, void* f);
+ int win32_terminal_width(void);
+ int win32_terminal_height(void);
+ void win32_set_codepage(void);
+-void win32_set_pdf_viewer(void);
+ void win32_alarm(unsigned int s);
+ long win32_timer(void);
+ long win32_nbthreads(void);
