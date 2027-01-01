@@ -1,0 +1,21 @@
+# Holds .agents/assurance.md to the portfolio standard, and the package's own
+# workflows to the gating rule. Never on a push: it starts when `full-ci` is
+# added, weekly and on demand (.agents/roadmap.md, "CI plan").
+on:
+  pull_request:
+    types: [labeled]
+  schedule:
+    - cron: "17 7 * * 6"
+  workflow_dispatch:
+
+name: assurance
+
+permissions:
+  contents: read
+
+jobs:
+  assurance:
+    if: github.event_name != 'pull_request' || github.event.label.name == 'full-ci'
+    uses: pedrobtz/r-actions/.github/workflows/assurance.yml@v1
+    with:
+      ungated-jobs: fail
