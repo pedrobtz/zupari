@@ -62,7 +62,7 @@ exact.
 \code{abs()}, \code{sign()}, \code{floor()}, \code{ceiling()} and \code{trunc()} call the PARI function
 of the same meaning. \code{&}, \code{|}, \code{!} and the other functions of R's
 \link[=groupGeneric]{Math} group raise an error of class \code{zupari_argument_error}.
-Use \code{\link[=pari]{pari()}} for them.
+Use \code{\link[=pari_call]{pari_call()}} for them, as in \code{pari_call("exp", x)}.
 }
 
 \examples{

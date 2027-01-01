@@ -809,11 +809,12 @@ plotcopy(long source, long dest, GEN xoff, GEN yoff, long flag)
     RectObj *o;
     switch(RoType(R))
     {
-      case ROt_PT:
+      case ROt_NULL: continue;
+      case ROt_MV: case ROt_PT:
         o = (RectObj*)cp(R, sizeof(RectObj1P));
         RoPTx(o) += x; RoPTy(o) += y;
         break;
-      case ROt_LN: case ROt_BX: case ROt_FBX:
+      case ROt_LN: case ROt_AC: case ROt_FAC: case ROt_BX: case ROt_FBX:
         o = (RectObj*)cp(R, sizeof(RectObj2P));
         RoLNx1(o) += x; RoLNy1(o) += y;
         RoLNx2(o) += x; RoLNy2(o) += y;

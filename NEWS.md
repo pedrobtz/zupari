@@ -5,6 +5,17 @@
   no other software. `pari_version()` returns the version of the library (#3).
 * `pari()` evaluates a GP expression and returns a handle. `print()` shows it cut
   to the console width, and `as.character()` gives its whole text (#4).
+* 21 common functions of PARI have an R function with named arguments and a help
+  page: `pari_gcd()`, `pari_lcm()`, `pari_divisors()`, `pari_numdiv()`,
+  `pari_sigma()`, `pari_factor()`, `pari_isprime()`, `pari_nextprime()`,
+  `pari_precprime()`, `pari_primes()`, `pari_primepi()`, `pari_eulerphi()`,
+  `pari_moebius()`, `pari_znorder()`, `pari_binomial()`, `pari_fibonacci()`,
+  `pari_bernfrac()`, `pari_zeta()`, `pari_polroots()`, `pari_bnfinit()` and
+  `pari_ellinit()` (#6).
+* `pari_call()` calls any GP function by name, also one that GP code defined, with
+  R values, handles or text. `NULL` leaves an argument out. `pari_get()` reads a
+  part of a structure, such as the class group of a number field (#6).
+* `as.pari()` converts an R value to a PARI value (#6).
 * `pari_options()` sets the size of PARI's stack, its limit and the precision of
   real numbers (#4).
 * An error in PARI is an R condition of class `zupari_error`, with a subclass

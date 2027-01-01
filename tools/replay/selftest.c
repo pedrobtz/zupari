@@ -184,6 +184,29 @@ host_still_handles(int sig)
 }
 #endif
 
+/* name(12, 18), or as many of the two as n says */
+static int
+calls(const char *name, int n, zp_status status, const char *want)
+{
+  static const int numbers[] = { 12, 18 };
+  const char *text;
+  void *value;
+  zp_arg a[2];
+  int i, good;
+  memset(a, 0, sizeof(a));
+  for (i = 0; i < 2; i++)
+  {
+    a[i].kind = ZP_INTEGERS;
+    a[i].shape.n = a[i].shape.rows = a[i].shape.cols = 1;
+    a[i].of.integers = numbers + i;
+  }
+  if (zp_call(name, a, n, &value) != status) return 0;
+  if (status != ZP_OK) return !value && *zp_error_message();
+  good = zp_text(value, &text) == ZP_OK && !strcmp(text, want);
+  zp_free(value);
+  return good;
+}
+
 int
 main(void)
 {
@@ -320,6 +343,19 @@ main(void)
   check(zp_eval("print(\"a\");print1([1,2]);warning(\"b\");1/0", &value) == ZP_ERROR
         && !value && !strncmp(zp_output(), "a\n[1, 2]", 8)
         && contains(zp_error_output(), "b"), "streams: collected, before an error too");
+  check(gives("draw(x,y)={plotinit(1,90,90);plotmove(1,x,y);"
+              "plotarc(1,x+20,y+30);plotarc(1,x+5,y+6,1);plotbox(1,x+7,y+8)}\n"
+              "draw(3,4);plotinit(2,90,90);plotcopy(1,2,10,20);"
+              "a=plotexport(\"svg\",2);draw(13,24);a==plotexport(\"svg\",1)", "1")
+        && gives("plotkill(1);plotkill(2);kill(draw);kill(a)", ""), "a copied plot");
+  check(calls("gcd", 2, ZP_OK, "6") && calls("gcd", 1, ZP_OK, "12")
+        && calls("gcd", 0, ZP_BAD_CALL, NULL) && calls("isprime", 1, ZP_OK, "0")
+        && calls("nofunction", 1, ZP_NO_FUNCTION, NULL)
+        && calls("sum", 2, ZP_NO_FUNCTION, NULL)
+        && calls("_.zk", 1, ZP_ERROR, NULL), "calls by name");
+  check(raises("call(\"_parfor_worker\",[[1,2],3])", "e_NOTFUNC")
+        && raises("call(\"_polclass_worker\",[1,2,3])", "e_NOTFUNC")
+        && gives("call(\"_+_\",[1,2])", "3"), "helpers of PARI");
   check(zp_eval("default(linewrap,60);default(linewrap,0);print(1)", &value) == ZP_OK
         && contains(zp_output(), "1\n"), "streams: after line wrapping");
 

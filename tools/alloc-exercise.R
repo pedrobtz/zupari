@@ -16,6 +16,8 @@ text <- as.character(x)
 rm(x)
 parts <- as.list((f + matrix(0, 2, 2)) * matrix(c(1, 0, 0, 1), 2))
 half <- pari_real(c(0.5, 2), 38) + list(1L, 2^50)
+shared <- pari_call("gcd", list(12, "18"), NULL)
+field <- pari_get("quadgen(5)", "disc")
 invisible(gc())
 stopifnot(
   identical(text, paste0(
@@ -26,5 +28,7 @@ stopifnot(
   identical(e, "inverse"),
   identical(as.integer(parts[[2]]), c(1L, 1L)),
   identical(as.double(half), c(1.5, 2^50 + 2)),
+  identical(as.character(shared), "6"),
+  identical(as.integer(field), 5L),
   identical(as.character(pari("1 + 1")), "2")
 )

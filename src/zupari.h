@@ -17,6 +17,13 @@ SEXP zupari_value(SEXP x, SEXP digits, SEXP c_stack);
  * FALSE for a comparison. */
 SEXP zupari_operate(SEXP op, SEXP args, SEXP c_stack);
 
+/* Call a GP function. `args` is a list of such values, and of NULL for an argument
+ * that is left out. The value is NULL if the function gives none. */
+SEXP zupari_call(SEXP name, SEXP args, SEXP c_stack);
+
+/* PARI's table of functions: list(names, argument codes). For the tests. */
+SEXP zupari_functions(void);
+
 /* A list of handles; and the numbers of a handle, as integers or doubles. */
 SEXP zupari_elements(SEXP handle, SEXP c_stack);
 SEXP zupari_numbers(SEXP handle, SEXP as_integer, SEXP c_stack);

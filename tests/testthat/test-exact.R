@@ -45,16 +45,16 @@ test_that("a double beyond 2^53 - 1 is refused wherever it enters", {
     for (size in c(2^53 - 2, 2^53 - 1)) {
       value <- sign * size
       expect_identical(via_pari(value), sprintf("%.0f", value))
-      expect_identical(as.double(to_pari(c(1, value))), c(1, value))
-      expect_identical(as.double(to_pari(matrix(value))), matrix(value))
+      expect_identical(as.double(as.pari(c(1, value))), c(1, value))
+      expect_identical(as.double(as.pari(matrix(value))), matrix(value))
       expect_identical(as.double(x * value), value)
-      expect_true(to_pari(value) == value)
+      expect_true(as.pari(value) == value)
     }
     for (size in c(2^53, 2^53 + 2, 2^60, .Machine$double.xmax)) {
       value <- sign * size
       enter <- list(
-        to_pari, function(v) to_pari(c(1, v)), function(v) to_pari(matrix(c(v, 1), 1)),
-        function(v) to_pari(list(1, v)), function(v) x + v, function(v) v - x,
+        as.pari, function(v) as.pari(c(1, v)), function(v) as.pari(matrix(c(v, 1), 1)),
+        function(v) as.pari(list(1, v)), function(v) x + v, function(v) v - x,
         function(v) x == v, function(v) x^v
       )
       for (f in enter) expect_error(f(value), class = "zupari_argument_error")
@@ -65,7 +65,7 @@ test_that("a double beyond 2^53 - 1 is refused wherever it enters", {
 })
 
 test_that("2^127 - 1 computed by R is refused, and as text it is the prime", {
-  e <- tryCatch(to_pari(2^127 - 1), error = identity)
+  e <- tryCatch(as.pari(2^127 - 1), error = identity)
   expect_s3_class(e, "zupari_argument_error")
   expect_match(conditionMessage(e), "pari(\"2^127 - 1\")", fixed = TRUE)
   expect_error(pari("0") + (2^127 - 1), class = "zupari_argument_error")
@@ -160,7 +160,7 @@ test_that("R values that are not exact numbers are refused", {
     data.frame(a = 1), array(1:8, c(2, 2, 2)), structure(list(1, 2), dim = 1:2)
   )
   for (x in bad) {
-    expect_error(to_pari(x), class = "zupari_argument_error", info = deparse(x)[[1]])
+    expect_error(as.pari(x), class = "zupari_argument_error", info = deparse(x)[[1]])
   }
   # the operators convert by the same rule
   for (x in list(NA, NaN, Inf, 0.5, NULL, TRUE)) {
@@ -169,7 +169,7 @@ test_that("R values that are not exact numbers are refused", {
   }
   invalid <- "\"\xff\""
   Encoding(invalid) <- "UTF-8"
-  expect_error(to_pari(invalid), class = "zupari_argument_error")
+  expect_error(as.pari(invalid), class = "zupari_argument_error")
 })
 
 test_that("pari_real() refuses what it cannot hold exactly or read", {
@@ -199,7 +199,7 @@ test_that("a handle without a value is refused by every conversion", {
   dead <- readRDS(file)
   live <- pari("1")
   uses <- list(
-    as.integer, as.double, as.list, to_pari, abs, floor,
+    as.integer, as.double, as.list, via_pari, abs, floor,
     function(x) x + 1, function(x) 1 + x, function(x) live == x, function(x) -x,
     function(x) live + list(1, x)
   )

@@ -172,6 +172,45 @@ round_trip(const char *code, void *x)
   free(copy);
 }
 
+/* Call a function of PARI's table, which the input chooses, on x. The call must not
+ * change x, but for a structure such as an elliptic curve: PARI keeps what it has
+ * computed in the last component, a vector. */
+static int
+has_cache(GEN x)
+{ return typ(x) == t_VEC && lg(x) > 1 && typ(gel(x, lg(x)-1)) == t_VEC; }
+
+static void
+call_by_name(const uint8_t *data, size_t size, void *x)
+{
+  static const char *names[2000], *codes[2000];
+  size_t i, n = zp_functions(names, codes, 2000), hash = 5381;
+  const char *text;
+  char *before;
+  void *value;
+  zp_arg args[3];
+  for (i = 0; i < size; i++) hash = hash * 33 + data[i];
+  for (i = 0; i < 3; i++)
+  {
+    memset(args + i, 0, sizeof(*args));
+    args[i].kind = ZP_HANDLE;
+    args[i].of.handle = x;
+  }
+  /* R cannot name PARI's own helpers, which do not check what they get. */
+  if (!isalpha((unsigned char)*names[hash % n])) return;
+  if (TIMED(zp_text(x, &text)) != ZP_OK) return;
+  before = strdup(text);
+  (void)TIMED(zp_call(names[hash % n], args, (int)(hash / n % 4), &value));
+  zp_free(value);
+  if (TIMED(zp_text(x, &text)) == ZP_OK && strcmp(text, before) && !expired
+      && !has_cache((GEN)x))
+  {
+    fprintf(stderr, "ORACLE: %s changed its argument\n%s\n-> %s\n",
+            names[hash % n], before, text);
+    abort();
+  }
+  free(before);
+}
+
 /* A start of PARI takes longer than most inputs. Keep it while an input leaves
  * nothing but variables behind. */
 static int
@@ -200,7 +239,11 @@ LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
   if (zp_start(1000000, 64000000) != ZP_OK) abort();
   expired = 0;
   set_timer(1);
-  if (TIMED(zp_eval(code, &x)) == ZP_OK && x && !expired) round_trip(code, x);
+  if (TIMED(zp_eval(code, &x)) == ZP_OK && x && !expired)
+  {
+    round_trip(code, x);
+    if (!expired) call_by_name(data, size, x);
+  }
   set_timer(0);
   if (leaves_state(code) || ++runs % 500 == 0 || !run(forget_body, NULL))
     zp_stop();

@@ -8,6 +8,8 @@
 #include "zupari.h"
 
 static const R_CallMethodDef call_methods[] = {
+    {"zupari_call", (DL_FUNC) &zupari_call, 3},
+    {"zupari_functions", (DL_FUNC) &zupari_functions, 0},
     {"zupari_eval", (DL_FUNC) &zupari_eval, 2},
     {"zupari_elements", (DL_FUNC) &zupari_elements, 2},
     {"zupari_numbers", (DL_FUNC) &zupari_numbers, 3},

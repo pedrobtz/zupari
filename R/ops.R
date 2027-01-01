@@ -39,7 +39,7 @@
 #' `abs()`, `sign()`, `floor()`, `ceiling()` and `trunc()` call the PARI function
 #' of the same meaning. `&`, `|`, `!` and the other functions of R's
 #' [Math][groupGeneric] group raise an error of class `zupari_argument_error`.
-#' Use [pari()] for them.
+#' Use [pari_call()] for them, as in `pari_call("exp", x)`.
 #'
 #' @param e1,e2 Handles from [pari()], or one handle and one R value.
 #' @param x A handle from [pari()].
@@ -91,7 +91,7 @@ Math.zupari_gen <- function(x, ...) {
     trunc = "truncate",
     stop_zupari(
       "argument",
-      paste0("`", .Generic, "()` is not defined for PARI values: use pari()"),
+      paste0("`", .Generic, "()` is not defined for PARI values: use pari_call()"),
       call
     )
   )

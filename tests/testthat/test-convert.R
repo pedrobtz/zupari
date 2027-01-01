@@ -18,18 +18,18 @@ test_that("integers and whole doubles come back as they were", {
   ints <- c(sample.int(.Machine$integer.max, n) * sample(c(-1L, 1L), n, TRUE), 0L)
   # every size up to the largest whole double that is taken
   whole <- trunc(stats::runif(n, -1, 1) * 2^sample(1:53, n, TRUE))
-  expect_identical(as.integer(to_pari(ints)), ints)
-  expect_identical(as.double(to_pari(ints)), as.double(ints))
+  expect_identical(as.integer(as.pari(ints)), ints)
+  expect_identical(as.double(as.pari(ints)), as.double(ints))
   # identical() takes -0 for 0
-  expect_identical(as.double(to_pari(whole)), whole)
+  expect_identical(as.double(as.pari(whole)), whole)
   # what arrived: C prints a whole double in full
   expect_identical(
-    vapply(as.list(to_pari(whole)), as.character, ""),
+    vapply(as.list(as.pari(whole)), as.character, ""),
     sub("^-0$", "0", sprintf("%.0f", whole))
   )
   m <- matrix(ints[1:12], 3)
-  expect_identical(as.integer(to_pari(m)), m)
-  expect_identical(as.double(to_pari(m + 0)), m + 0)
+  expect_identical(as.integer(as.pari(m)), m)
+  expect_identical(as.double(as.pari(m + 0)), m + 0)
 })
 
 test_that("fractions come back from pari_real() as they were", {
@@ -89,9 +89,9 @@ test_that("text is GP source, one value for each string", {
   expect_identical(via_pari(matrix(c("1/2", "x", "3", "4"), 2)), "[1/2, 3; x, 4]")
   expect_identical(via_pari("\"caf\u00e9\""), "\"caf\u00e9\"")
   for (text in c("", "for(i = 1, 2, )")) {
-    expect_error(to_pari(text), class = "zupari_argument_error")
+    expect_error(as.pari(text), class = "zupari_argument_error")
   }
-  expect_error(to_pari("1/0"), class = "zupari_e_INV_error")
+  expect_error(as.pari("1/0"), class = "zupari_e_INV_error")
   # a later text frees what an earlier one named, and reuses its memory
   expect_identical(
     via_pari(c("zupari_l = vector(60, i, i); 1", "zupari_l", "kill(zupari_l); 2",
@@ -137,9 +137,9 @@ test_that("the shape of a matrix is kept in both directions", {
   m <- pari("[1, 2, 3; 4, 5, 6]")
   expect_identical(as.integer(m), rbind(1:3, 4:6))
   expect_identical(as.double(m), rbind(1:3, 4:6) + 0)
-  expect_identical(dim(as.integer(to_pari(matrix(0L, 0, 3)))), c(0L, 3L))
+  expect_identical(dim(as.integer(as.pari(matrix(0L, 0, 3)))), c(0L, 3L))
   # PARI has no rows to remember here
-  expect_identical(dim(as.integer(to_pari(matrix(0L, 3, 0)))), c(0L, 0L))
+  expect_identical(dim(as.integer(as.pari(matrix(0L, 3, 0)))), c(0L, 0L))
 })
 
 test_that("R's number options and locale do not reach a conversion", {
@@ -154,7 +154,7 @@ test_that("conversions survive a collection at every allocation", {
   skip_on_cran() # slow
   on.exit(gctorture(FALSE))
   gctorture(TRUE)
-  x <- to_pari(list(matrix(c(1, 2^50), 1), "1/4", 3L))
+  x <- as.pari(list(matrix(c(1, 2^50), 1), "1/4", 3L))
   items <- as.list(x)
   m <- as.double(items[[1]])
   y <- items[[2]] + 1L
@@ -169,4 +169,36 @@ test_that("conversions survive a collection at every allocation", {
   expect_identical(n, 3L)
   expect_s3_class(e, "zupari_inexact_error")
   expect_identical(r, c(0.5, 2))
+})
+
+test_that("as.pari() gives the value that the same GP text has", {
+  expect_gp(as.pari(7L), "7")
+  expect_gp(as.pari(-7), "-7")
+  expect_gp(as.pari(2^53 - 1), "2^53 - 1")
+  expect_gp(as.pari(c(3, 1, 2)), "[3, 1, 2]")
+  expect_gp(as.pari(integer()), "[]")
+  expect_gp(as.pari(matrix(1:6, 2)), "[1, 3, 5; 2, 4, 6]")
+  expect_gp(as.pari(list(1, "x", list(2L))), "[1, x, [2]]")
+  expect_gp(as.pari("2^127 - 1"), "2^127 - 1")
+  expect_gp(as.pari(c("x^2", "1/2")), "[x^2, 1/2]")
+  expect_gp(as.pari(2)^128 + 1, "2^128 + 1")
+  expect_gp(as.pari(2)^127 - 1, "2^127 - 1")
+})
+
+test_that("as.pari() returns a handle as it is", {
+  x <- pari("x^2 + 1")
+  expect_identical(as.pari(x), x)
+})
+
+test_that("as.pari() refuses what has no exact value", {
+  for (bad in list(
+    2^127 - 1, 2^53, 0.5, NA, TRUE, NA_real_, NaN, Inf, 1i, NULL, sum,
+    array(1:8, c(2, 2, 2)), factor("a"), Sys.Date(), c(1, 0.5), list(1, NULL),
+    "", "for(i = 1, 2, )"
+  )) {
+    expect_error(as.pari(bad), class = "zupari_argument_error")
+  }
+  expect_error(as.pari("1/0"), class = "zupari_e_INV_error")
+  e <- expect_error(as.pari(0.5), class = "zupari_argument_error")
+  expect_identical(conditionCall(e), quote(as.pari(0.5)))
 })

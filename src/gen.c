@@ -54,6 +54,12 @@ static void finish(SEXP reply, zp_status status)
                   "text that is used as a value must have one, and a loop or an "
                   "empty text has none");
         break;
+    case ZP_NO_FUNCTION:
+        set_error(reply, "zupari_function_error", zp_error_message());
+        break;
+    case ZP_BAD_CALL:
+        set_error(reply, "zupari_argument_error", zp_error_message());
+        break;
     default:
         set_error(reply, "zupari_e_MEM_error", "not enough memory for PARI");
     }
@@ -259,6 +265,62 @@ SEXP zupari_operate(SEXP op, SEXP args, SEXP c_stack)
         finish(reply, status);
     }
     UNPROTECT(2);
+    return reply;
+}
+
+SEXP zupari_call(SEXP name, SEXP args, SEXP c_stack)
+{
+    SEXP reply = PROTECT(Rf_allocVector(VECSXP, 2));
+    SEXP handle = PROTECT(new_handle());
+    int i, good = 1, n = LENGTH(args);
+    void *value = NULL;
+    zp_arg *arg = (zp_arg *) R_alloc((size_t) n, sizeof(*arg));
+
+    for (i = 0; i < n && good; i++) {
+        SEXP x = VECTOR_ELT(args, i);
+        if (x == R_NilValue) arg[i].kind = ZP_MISSING;
+        else good = describe(x, 0, arg + i);
+    }
+    if (!good) {
+        set_handle_error(reply);
+    } else {
+        zp_status status = zp_start(0, 0);
+        if (status == ZP_OK) {
+            set_c_stack(c_stack);
+            status = zp_call(CHAR(STRING_ELT(name, 0)), arg, n, &value);
+        }
+        if (value) {
+            R_SetExternalPtrAddr(handle, value);
+            SET_VECTOR_ELT(reply, 0, handle);
+        }
+        finish(reply, status);
+    }
+    UNPROTECT(2);
+    return reply;
+}
+
+SEXP zupari_functions(void)
+{
+    SEXP reply = PROTECT(Rf_allocVector(VECSXP, 2)), value, names, codes;
+    zp_status status = zp_start(0, 0);
+    size_t i, n = zp_functions(NULL, NULL, 0);
+    const char **name = (const char **) R_alloc(n, sizeof(*name));
+    const char **code = (const char **) R_alloc(n, sizeof(*code));
+
+    zp_functions(name, code, n);
+    value = Rf_allocVector(VECSXP, 2);
+    SET_VECTOR_ELT(reply, 0, value);
+    names = Rf_allocVector(STRSXP, (R_xlen_t) n);
+    SET_VECTOR_ELT(value, 0, names);
+    codes = Rf_allocVector(STRSXP, (R_xlen_t) n);
+    SET_VECTOR_ELT(value, 1, codes);
+    for (i = 0; i < n; i++) {
+        SET_STRING_ELT(names, (R_xlen_t) i, Rf_mkChar(name[i]));
+        SET_STRING_ELT(codes, (R_xlen_t) i,
+                       code[i] ? Rf_mkChar(code[i]) : NA_STRING);
+    }
+    finish(reply, status);
+    UNPROTECT(1);
     return reply;
 }
 

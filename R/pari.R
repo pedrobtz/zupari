@@ -3,6 +3,9 @@
 #' Evaluates an expression written in GP, PARI's own language, and returns a
 #' handle to its value. The value stays in PARI.
 #'
+#' Use it for GP code. [as.pari()] converts an R value, and the functions such as
+#' [pari_factor()] and [pari_call()] take R values and text as they are.
+#'
 #' @details
 #' PARI starts on first use. One PARI runs for the whole R session, so a
 #' variable or a function that one expression defines is there for the next.
