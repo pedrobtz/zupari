@@ -20,6 +20,7 @@ jobs:
     uses: pedrobtz/r-actions/.github/workflows/sanitizers.yml@v1
     with:
       asan: true
+      ubsan-suppressions: tools/ci/ubsan.supp
       profile: auto
       env: |
         MAKEFLAGS=-j4
@@ -29,6 +30,7 @@ jobs:
     if: github.event_name != 'pull_request' || github.event.label.name == 'full-ci'
     uses: pedrobtz/r-actions/.github/workflows/valgrind.yml@v1
     with:
+      suppressions: tools/ci/valgrind.supp
       profile: auto
       env: |
         MAKEFLAGS=-j4

@@ -134,6 +134,9 @@ rules and the two places where they depart from the shared ones. In short:
 - A workflow added here must not start on a push to a pull request.
   `R-CMD-check.yaml` is the only one that does.
 
+`tools/ci/ubsan.supp` and `tools/ci/valgrind.supp` name the only two things the
+sanitizer and valgrind jobs may ignore, each with its reason.
+
 All workflows call r-actions. Those with a write token are pinned to a commit,
 the others to `@v1`.
 

@@ -1,0 +1,11 @@
+# PARI holds these for the life of the process by a pointer to their middle:
+# after a block's header, and at the entry for variable 0. valgrind calls that
+# "possibly lost". "Definitely lost" is not suppressed anywhere.
+{
+   pari-block-made-at-start-up
+   Memcheck:Leak
+   match-leak-kinds: possible
+   fun:malloc
+   ...
+   fun:pari_init_opts
+}
