@@ -1,0 +1,64 @@
+1,15c1,33
+< [["496a1", [0, 0, 0, 1, 1], [[0, 1]]], [1, 0, 0, 0]]
+< ["11a1", [0, -1, 1, -10, -20], []]
+< [["11a1", [0, -1, 1, -10, -20], []], ["11a2", [0, -1, 1, -7820, -263580], []
+< ], ["11a3", [0, -1, 1, 0, 0], []]]
+< []
+< [["11a1", [0, -1, 1, -10, -20], []], ["11a2", [0, -1, 1, -7820, -263580], []
+< ], ["11a3", [0, -1, 1, 0, 0], []]]
+< ["11a1", [0, -1, 1, -10, -20], []]
+< [["11a1", [0, -1, 1, -10, -20], []], ["11a2", [0, -1, 1, -7820, -263580], []
+< ], ["11a3", [0, -1, 1, 0, 0], []]]
+< [["11a1", [0, -1, 1, -10, -20], []], ["11a2", [0, -1, 1, -7820, -263580], []
+< ], ["11a3", [0, -1, 1, 0, 0], []]]
+< [["11a1", [0, -1, 1, -10, -20], []], ["11a2", [0, -1, 1, -7820, -263580], []
+< ], ["11a3", [0, -1, 1, 0, 0], []]]
+< -122023936/161051
+---
+>   ***   at top-level: ...,1,9999,N=ellconvertname(E[1])[1];M=ellglobalr
+>   ***                                             ^---------------------
+>   ***   error opening elldata file: `/elldata/ell0'.
+>   ***   at top-level: ellidentify(ellinit([1,1]))
+>   ***                 ^---------------------------
+>   *** ellidentify: error opening elldata file: `/elldata/ell0'.
+>   ***   at top-level: ellsearch("11a1")
+>   ***                 ^-----------------
+>   *** ellsearch: error opening elldata file: `/elldata/ell0'.
+>   ***   at top-level: ellsearch("11a")
+>   ***                 ^----------------
+>   *** ellsearch: error opening elldata file: `/elldata/ell0'.
+>   ***   at top-level: ellsearch("11b")
+>   ***                 ^----------------
+>   *** ellsearch: error opening elldata file: `/elldata/ell0'.
+>   ***   at top-level: ellsearch("11")
+>   ***                 ^---------------
+>   *** ellsearch: error opening elldata file: `/elldata/ell0'.
+>   ***   at top-level: ellsearch([11,0,1])
+>   ***                 ^-------------------
+>   *** ellsearch: error opening elldata file: `/elldata/ell0'.
+>   ***   at top-level: ellsearch([11,0])
+>   ***                 ^-----------------
+>   *** ellsearch: error opening elldata file: `/elldata/ell0'.
+>   ***   at top-level: ellsearch([11])
+>   ***                 ^---------------
+>   *** ellsearch: error opening elldata file: `/elldata/ell0'.
+>   ***   at top-level: ellsearch(11)
+>   ***                 ^-------------
+>   *** ellsearch: error opening elldata file: `/elldata/ell0'.
+>   ***   at top-level: ellinit("11a1").j
+>   ***                 ^-----------------
+>   *** ellinit: error opening elldata file: `/elldata/ell0'.
+20,21c38,43
+< 306
+< 93
+---
+>   ***   at top-level: c=0;forell(E,1,100,c++);c
+>   ***                                    ^------
+>   ***   error opening elldata file: `/elldata/ell0'.
+>   ***   at top-level: c=0;forell(E,1,100,c++,1);c
+>   ***                                    ^--------
+>   ***   error opening elldata file: `/elldata/ell0'.
+24a47,49
+>   ***   at top-level: ...finit(t);forell(E,1,1000,my(e,N,f,v);v=[1/60,7
+>   ***                                             ^---------------------
+>   ***   error opening elldata file: `/elldata/ell0'.

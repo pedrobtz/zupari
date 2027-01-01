@@ -1,0 +1,4 @@
+0a1,3
+>   ***   at top-level: for(i=1,16,for(j=1,galoisgetpol(i),[pol,den]=g
+>   ***                                    ^---------------------------
+>   *** galoisgetpol: error opening galpol file: `/galpol/1/nb'.

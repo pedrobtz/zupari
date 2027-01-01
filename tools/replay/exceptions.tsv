@@ -1,0 +1,25 @@
+# Files of PARI's test suite that zupari cannot match in full, and why.
+#   skip      not replayed: nothing that could be compared is left
+#   deviates  replayed in full; deviations/<file>.diff is the whole difference
+#             from upstream's output, and anything else is a failure
+# A mismatch is never a reason in itself. No file is listed for differing in a
+# mathematical result.
+ellmanin	skip	every line but the errors needs the optional package elldata
+ellmodulareqn	skip	needs the optional package seadata
+galpol	skip	needs the optional package galpol
+nflistA5	skip	needs the optional package nflistdata
+nflistQTall	skip	needs the optional packages galdata and nflistdata
+debugger	skip	the break loop is part of the gp program, not of the library
+env	skip	prints the environment and home directory of the machine; upstream leaves it out of test-all too
+io	skip	reads and writes files and pipes through system(), which is compiled out; upstream leaves it out of test-all too
+ploth	skip	needs a high-resolution graphics engine; upstream leaves it out of test-all too
+ellglobalred	deviates	lines that look curves up need elldata
+ellheight	deviates	one line needs elldata
+galois	deviates	polgalois() in degree 8 and above needs galdata
+galoischartable	deviates	one line needs galpol
+help	deviates	gp's external help program is not part of the library, so "??" help does not mention it
+install	deviates	install() is compiled out: every call must be refused
+lfunartin	deviates	one line needs galpol
+member	deviates	one line needs elldata
+parallel	deviates	alarm() is compiled out: SIGALRM belongs to R
+programming	deviates	alarm() is compiled out, and one line needs elldata
