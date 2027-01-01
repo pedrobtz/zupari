@@ -3,14 +3,14 @@ on:
   # (maintainer, 2026-12-31). Weekly rather than on every push, and on
   # demand; the badge follows (README, "Pushes to main").
   schedule:
-    - cron: "29 2 * * 6"
+    - cron: "12 7 * * 6"
   workflow_dispatch:
 
 name: coverage
 
 jobs:
   coverage:
-    uses: pedrobtz/r-actions/.github/workflows/coverage.yml@v1
+    uses: pedrobtz/r-actions/.github/workflows/coverage.yml@94a63c398420183b61fd587e46122cc385d5f72e # v1.64.1
     with:
       badge-branch: gh-pages
       badge-path: badges/coverage.svg

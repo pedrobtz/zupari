@@ -30,8 +30,8 @@ this file. It records the RFC it came from.
 
 ## Current state
 
-Scaffolded 2027-01-01 with `create-pkg.sh`; no functionality yet, and PARI is
-not vendored. The roadmap in [`.agents/roadmap.md`](.agents/roadmap.md) takes
+Identity and CI are in place. There is no functionality yet, and PARI is not
+vendored. The roadmap in [`.agents/roadmap.md`](.agents/roadmap.md) takes
 it to v0.1.0.
 
 ## Versions and dependents
@@ -47,7 +47,7 @@ Only the shared commands so far. The PARI import script will live in `tools/`.
 ## Architecture
 
 To be written as stages land; see `.agents/design.md` §5 and §6. The native
-layer is C, set up with `use_c()`: `src/zupari.c` is still the empty stub.
+layer is C. `src/init.c` registers the `.Call` routines, none so far.
 
 ## Invariants that are easy to break
 
@@ -71,7 +71,10 @@ embedding PARI, and each one needs a test.
 
 ## Testing
 
-None yet: no conformance suite, helpers or runtime to report. The design (§9)
+Only the scaffold's placeholder test: no conformance suite, helpers or runtime
+to report. `tests/testthat.R` runs the tests of each file in random order when
+`CI` or `NOT_CRAN` is set, and prints its seed. `ZUPARI_TEST_SEED` repeats an
+order. R CMD check and coverage both run that file. The design (§9)
 plans to replay PARI's own test suite as the main check on the import.
 
 ## Continuous integration
@@ -86,9 +89,20 @@ rules and the two places where they depart from the shared ones. In short:
 - A workflow added here must not start on a push to a pull request.
   `R-CMD-check.yaml` is the only one that does.
 
-Workflows now: `R-CMD-check.yaml`, `coverage.yaml` and `cran-release.yaml` call
-r-actions. `pkgdown.yaml` is the scaffold's copy of the r-lib workflow, and
-still runs on pull requests until Stage 0 replaces it.
+All workflows call r-actions. Those with a write token are pinned to a commit,
+the others to `@v1`.
+
+| Workflow | Starts on |
+| --- | --- |
+| `R-CMD-check.yaml` | every push to a pull request (one Ubuntu R-release check); full set on `full-ci`, Saturdays and dispatch |
+| `assurance.yaml` | `full-ci` being added, Saturdays and dispatch |
+| `coverage.yaml` | Saturdays and dispatch |
+| `pkgdown.yaml` | a push to main, a release and dispatch |
+| `cran-release.yaml` | a push to main that changes `CRAN-SUBMISSION`, and dispatch |
+
+The package's weekly slot is Saturday from 07:00 UTC. Give a new workflow a
+time in it, before 08:00. Build the site locally when a change reaches it,
+because no pull request does.
 
 ## Vendored native code
 

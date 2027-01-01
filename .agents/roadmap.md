@@ -10,7 +10,7 @@ with one sub-issue per stage.
 <!-- markdownlint-disable MD013 -->
 | Stage | Title | CI | Issue | Pull request | Done |
 | --- | --- | --- | --- | --- | --- |
-| 0 | [Package identity](#stage-0--package-identity) | quick | [#2](https://github.com/pedrobtz/zupari/issues/2) | | |
+| 0 | [Package identity](#stage-0--package-identity) | quick | [#2](https://github.com/pedrobtz/zupari/issues/2) | [#13](https://github.com/pedrobtz/zupari/pull/13) | 2027-01-01 |
 | 1 | [Vendor PARI](#stage-1--vendor-pari) | full | [#3](https://github.com/pedrobtz/zupari/issues/3) | | |
 | 2 | [Handles and errors](#stage-2--handles-and-errors) | quick | [#4](https://github.com/pedrobtz/zupari/issues/4) | | |
 | 3 | [Conversion](#stage-3--conversion) | quick | [#5](https://github.com/pedrobtz/zupari/issues/5) | | |
@@ -36,12 +36,13 @@ is finished (maintainer, 2027-01-01).
 3. **A `full` stage takes the `full-ci` label once,** after its last push, and
    merges with no push in between. Never add the label at creation: that
    starts every workflow twice.
-4. **The heavy workflows never start on a push.** `native-checks`, `vendor`
-   and `platforms` listen only for `full-ci` being added
-   (`types: [labeled]`), a weekly schedule and a dispatch. `gctorture`,
+4. **No other workflow starts on a push to a pull request.** `assurance`,
+   `native-checks`, `vendor` and `platforms` listen only for `full-ci` being
+   added (`types: [labeled]`), a weekly schedule and a dispatch. `gctorture`,
    `fuzz`, `alloc-failure` and `mutation` have no `pull_request` trigger.
-5. **A merge starts no check.** Branches are up to date and squashed, so main
-   is the tree the pull request checked.
+5. **A merge starts no check.** The repository allows merge commits only. A
+   branch is up to date with main before it merges, so the merge commit has
+   the tree the pull request checked.
 
 The full set is planned four times: Stage 1, Stage 5, Stage 7, and once on the
 release commit in Stage 9. A failed full run is fixed with everything it
@@ -160,7 +161,8 @@ and nothing PARI does wrong can take R down.
 - `pari_options()`: stack, stack limit and precision.
 - PARI's output collected and sent to R after each call; shell, file and
   environment access blocked.
-- The `alloc-failure` and `fuzz` callers, with a harness for GP source text.
+- The `alloc-failure`, `fuzz` and `gctorture` callers, with a harness for GP
+  source text.
 
 **Tests.**
 

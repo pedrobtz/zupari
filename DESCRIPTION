@@ -1,17 +1,30 @@
 Package: zupari
-Title: What the Package Does (One Line, Title Case)
+Title: Number Theory with the 'PARI' Library
 Version: 0.0.0.9000
-Authors@R: 
-    person("First", "Last", , "first.last@example.com", role = c("aut", "cre"))
-Description: What the package does (one paragraph).
-License: MIT + file LICENSE
-Config/roxygen2/version: 8.1.1
-Encoding: UTF-8
-Roxygen: list(markdown = TRUE)
+Authors@R: c(
+    person("Pedro", "Baltazar", , "pedrobtz@gmail.com", role = c("aut", "cre", "cph")),
+    person("The PARI Group", role = c("ctb", "cph"),
+           comment = "Authors of PARI, the bundled C library in src/vendor/pari")
+  )
+Description: Number theory in exact arithmetic through the 'PARI' library
+    <https://pari.math.u-bordeaux.fr/>, whose C code is compiled into the
+    package, so that no other software has to be installed. Covers integer
+    factorisation and primality, polynomials, number fields, elliptic
+    curves and L-functions. Expressions written in 'GP', the language of
+    'PARI', are evaluated from R, and any 'GP' function can be called by
+    name. Values stay in 'PARI' behind handles, and a conversion to an R
+    type that would not be exact is an error.
+License: GPL (>= 2)
+URL: https://pedrobtz.github.io/zupari/,
+    https://github.com/pedrobtz/zupari
+BugReports: https://github.com/pedrobtz/zupari/issues
 Suggests: 
     knitr,
     rmarkdown,
-    testthat (>= 3.0.0)
+    testthat (>= 3.3.0)
 VignetteBuilder: knitr
+Config/roxygen2/version: 8.1.1
 Config/testthat/edition: 3
-URL: https://pedrobtz.github.io/zupari/
+Encoding: UTF-8
+Language: en-GB
+Roxygen: list(markdown = TRUE)

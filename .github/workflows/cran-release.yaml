@@ -15,4 +15,4 @@ permissions:
 
 jobs:
   cran-release:
-    uses: pedrobtz/r-actions/.github/workflows/cran-release.yml@v1
+    uses: pedrobtz/r-actions/.github/workflows/cran-release.yml@94a63c398420183b61fd587e46122cc385d5f72e # v1.64.1
