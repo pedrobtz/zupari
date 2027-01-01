@@ -30,7 +30,8 @@
 #' @param text A GP expression: one string.
 #' @return A handle of class `zupari_gen`, or `NULL`, invisibly, when the
 #'   expression has no value, like a loop. Printing a handle shows its value.
-#'   See [print.zupari_gen()].
+#'   [Arithmetic][zupari_ops] works on it, and [as.double()][as.double.zupari_gen]
+#'   and [as.character()][as.character.zupari_gen] convert it.
 #' @export
 #' @examples
 #' pari("2^127 - 1")

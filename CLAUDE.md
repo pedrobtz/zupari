@@ -31,9 +31,9 @@ this file. It records the RFC it came from.
 ## Current state
 
 PARI is vendored and compiles on all platforms. `pari()` evaluates GP text and
-returns a handle, which prints and converts to text. `pari_options()` sets the
-stack and the precision. Other conversions, operators, `pari_call()` and the named
-functions do not exist yet. The roadmap in [`.agents/roadmap.md`](.agents/roadmap.md) takes
+returns a handle, which prints, converts to R values and works with R's
+operators. `pari_real()` makes real numbers, and `pari_options()` sets the stack
+and the precision. `pari_call()` and the named functions do not exist yet. The roadmap in [`.agents/roadmap.md`](.agents/roadmap.md) takes
 it to v0.1.0.
 
 ## Versions and dependents
@@ -86,6 +86,10 @@ PARI's jumps never cross. What PARI prints is collected in the bridge and sent t
 R after the call, also when it fails. The bridge links without R, and `tools/replay/`
 tests it that way.
 
+An R value enters PARI in one way only: `check_value()` in `R/convert.R` refuses what
+is not exact, `describe()` in `gen.c` turns the rest into a `zp_arg` of plain C
+numbers, and `arg_value()` in the bridge builds it on PARI's stack.
+
 `src/Makevars.in` and `src/Makevars.win` list the vendored objects and are
 written by the import script from the templates in `tools/vendor/`. `configure`
 writes `src/Makevars`, only to add `-fno-strict-aliasing`. Everything that
@@ -113,8 +117,11 @@ embedding PARI, and each one needs a test.
 - **`default(secure, 1)` is set at start-up and `cb_pari_ask_confirm` stays
   unset.** It is the second barrier: shell, files and environment are compiled
   out by patches 0004 and 0012.
-- **Never round silently.** A conversion that is not exact raises
-  `zupari_inexact_error`.
+- **Never round silently.** A conversion to R that is not exact raises
+  `zupari_inexact_error`, and a fraction on its way into PARI raises
+  `zupari_argument_error` unless it goes through `pari_real()`. So
+  does a double beyond `2^53 - 1`, which R may have rounded already. PARI's `rtodbl()`
+  rounds, so do not use it.
 - **A PARI `long` is 64 bits everywhere.** On Windows x64 `long` becomes
   `long long` by macro. Use PARI's own printf functions, or `%lld` with
   `(pari_llong)`, in a patch.
@@ -153,7 +160,8 @@ rules and the two places where they depart from the shared ones. In short:
 - A workflow added here must not start on a push to a pull request.
   `R-CMD-check.yaml` is the only one that does.
 
-`tools/ci/ubsan.supp` and `tools/ci/valgrind.supp` name the only two things the
+`tools/ci/ccache.sh` keeps the check from compiling PARI twice, on Ubuntu runners
+only. `tools/ci/ubsan.supp` and `tools/ci/valgrind.supp` name the only two things the
 sanitizer and valgrind jobs may ignore, each with its reason.
 
 All workflows call r-actions. Those with a write token are pinned to a commit,

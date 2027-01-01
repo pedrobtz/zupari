@@ -27,7 +27,13 @@ the result, so it is exact when the operands are.
 \details{
 An R value on one side is converted first, by the rule that the package has
 everywhere: integers and whole doubles are exact, and a fraction is an error.
-Write \code{x / 2} or use \code{\link[=pari_real]{pari_real()}} instead of \code{x * 0.5}. A vector becomes a row
+Write \code{x / 2} or use \code{\link[=pari_real]{pari_real()}} instead of \code{x * 0.5}.
+
+A double beyond \code{2^53 - 1} in size is an error too. R computes \code{2^127 - 1} before
+PARI sees it, and the result is \code{2^127}. Write such a number as text:
+\code{x + "2^127 - 1"}, or \code{pari("2^127 - 1")}.
+
+A vector becomes a row
 vector, a matrix a matrix, a list a vector of its entries, and text is read as
 a GP expression.
 }
@@ -64,7 +70,7 @@ x <- pari("2^128 + 1")
 x - 1
 x / 3
 x \%\% 1000
-x > 2^128
+x > "2^128"
 -pari("7 / 2") + 1L
 floor(pari("7/2"))
 }

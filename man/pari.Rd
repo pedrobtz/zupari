@@ -12,7 +12,8 @@ pari(text)
 \value{
 A handle of class \code{zupari_gen}, or \code{NULL}, invisibly, when the
 expression has no value, like a loop. Printing a handle shows its value.
-See \code{\link[=print.zupari_gen]{print.zupari_gen()}}.
+\link[=zupari_ops]{Arithmetic} works on it, and \link[=as.double.zupari_gen]{as.double()}
+and \link[=as.character.zupari_gen]{as.character()} convert it.
 }
 \description{
 Evaluates an expression written in GP, PARI's own language, and returns a

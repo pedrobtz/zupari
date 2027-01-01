@@ -6,7 +6,13 @@
 #' @details
 #' An R value on one side is converted first, by the rule that the package has
 #' everywhere: integers and whole doubles are exact, and a fraction is an error.
-#' Write `x / 2` or use [pari_real()] instead of `x * 0.5`. A vector becomes a row
+#' Write `x / 2` or use [pari_real()] instead of `x * 0.5`.
+#'
+#' A double beyond `2^53 - 1` in size is an error too. R computes `2^127 - 1` before
+#' PARI sees it, and the result is `2^127`. Write such a number as text:
+#' `x + "2^127 - 1"`, or `pari("2^127 - 1")`.
+#'
+#' A vector becomes a row
 #' vector, a matrix a matrix, a list a vector of its entries, and text is read as
 #' a GP expression.
 #'
@@ -46,7 +52,7 @@
 #' x - 1
 #' x / 3
 #' x %% 1000
-#' x > 2^128
+#' x > "2^128"
 #' -pari("7 / 2") + 1L
 #' floor(pari("7/2"))
 NULL

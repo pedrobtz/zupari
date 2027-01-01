@@ -28,7 +28,7 @@ test_that("large integers agree with gmp", {
 test_that("whole doubles arrive as gmp reads them", {
   skip_if_not_installed("gmp")
   local_seed(8)
-  x <- trunc(random_doubles(300))
+  x <- trunc(stats::runif(300, -1, 1) * 2^sample(1:53, 300, TRUE))
   x <- x[x != 0]
   expect_identical(
     vapply(as.list(to_pari(x)), as.character, ""),

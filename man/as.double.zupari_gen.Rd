@@ -39,10 +39,13 @@ becomes 0 by 0.
 
 Nothing else is a number here: a polynomial, a complex number, an infinity or
 a value such as \code{Mod(2, 7)} raises an error of class \code{zupari_type_error}.
+
+A double beyond \code{2^53 - 1} that comes out is exact, but it is refused on the way
+back in, because R may have rounded it before PARI sees it. See \link{zupari_ops}.
 }
 
 \section{A rounded double, on purpose}{
-Round in PARI first, and say how much. \code{floor(x * 2^54) / 2^54} is \code{x} cut to
+Round in PARI first, and say how much. \code{floor(x * "2^54") / "2^54"} is \code{x} cut to
 54 binary places, which is exact as a fraction, and fits a double while
 \code{x} is less than one half. Use fewer places for a larger \code{x}.
 }
@@ -62,5 +65,5 @@ tryCatch(
   as.double(x),
   zupari_inexact_error = function(e) conditionMessage(e)
 )
-as.double(floor(x * 2^54) / 2^54)
+as.double(floor(x * "2^54") / "2^54")
 }

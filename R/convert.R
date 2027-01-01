@@ -68,8 +68,11 @@ pari_real <- function(x, precision) {
 #' Nothing else is a number here: a polynomial, a complex number, an infinity or
 #' a value such as `Mod(2, 7)` raises an error of class `zupari_type_error`.
 #'
+#' A double beyond `2^53 - 1` that comes out is exact, but it is refused on the way
+#' back in, because R may have rounded it before PARI sees it. See [zupari_ops].
+#'
 #' # A rounded double, on purpose
-#' Round in PARI first, and say how much. `floor(x * 2^54) / 2^54` is `x` cut to
+#' Round in PARI first, and say how much. `floor(x * "2^54") / "2^54"` is `x` cut to
 #' 54 binary places, which is exact as a fraction, and fits a double while
 #' `x` is less than one half. Use fewer places for a larger `x`.
 #'
@@ -92,7 +95,7 @@ pari_real <- function(x, precision) {
 #'   as.double(x),
 #'   zupari_inexact_error = function(e) conditionMessage(e)
 #' )
-#' as.double(floor(x * 2^54) / 2^54)
+#' as.double(floor(x * "2^54") / "2^54")
 NULL
 
 #' @rdname as.double.zupari_gen
@@ -147,6 +150,12 @@ check_value <- function(x, call, real = FALSE) {
           "a number with a fraction needs pari_real(), which sets its precision"
         )
       }
+      if (!real && any(abs(x) > max_whole)) {
+        refuse(
+          "a double beyond 2^53 - 1 may not be the number that was written: ",
+          "give it as text, such as pari(\"2^127 - 1\")"
+        )
+      }
     },
     character = {
       x <- check_strings(x, call)
@@ -164,6 +173,10 @@ check_value <- function(x, call, real = FALSE) {
   )
   x
 }
+
+# R computes an argument before it is seen here: 2^127 - 1 arrives as 2^127, and
+# 2^53 + 1 as 2^53. Below 2^53 no two whole numbers share a double.
+max_whole <- 2^53 - 1
 
 decimal <- "^[+-]?([0-9]+[.]?[0-9]*|[.][0-9]+)([eE][+-]?[0-9]{1,9})?$"
 

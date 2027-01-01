@@ -9,5 +9,13 @@
   real numbers (#4).
 * An error in PARI is an R condition of class `zupari_error`, with a subclass
   named after PARI's own name for it, such as `zupari_e_INV_error` (#4).
+* Arithmetic, comparison, `abs()`, `sign()`, `floor()`, `ceiling()` and `trunc()`
+  work on handles, and on a handle with an R number. PARI computes the result, so
+  `/` gives an exact fraction. A double beyond `2^53 - 1` is an error, because R may
+  have rounded it: give the number as text (#5).
+* `as.integer()`, `as.double()` and `as.list()` convert a handle to R values. A
+  number that the R type cannot hold exactly raises `zupari_inexact_error` (#5).
+* `pari_real()` makes a real number from a double or a decimal text, at a precision
+  that you choose (#5).
 * GP code cannot read or write files, start programs or read environment
   variables (#4).

@@ -1,6 +1,11 @@
 # The value of a GP expression, in full.
 gp <- function(text) as.character(pari(text))
 
+# A handle has the value of a GP expression.
+expect_gp <- function(x, code) {
+  testthat::expect_identical(as.character(x), gp(code), info = code)
+}
+
 # Every test shares one PARI, so options set in a test are put back after it.
 local_pari_options <- function(..., frame = parent.frame()) {
   old <- pari_options(...)

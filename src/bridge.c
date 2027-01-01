@@ -286,8 +286,7 @@ source_to_value(const char *s)
 {
   GEN z = gp_read_str_multiline(s, NULL);
   if (z == gnil) { no_value = 1; pari_err(e_MISC, "no value"); }
-  /* A copy: the next text may free the variable this one named. */
-  return gcopy(z);
+  return z; /* PARI's compiler made it a copy of any variable */
 }
 
 static GEN arg_value(const zp_arg *x);

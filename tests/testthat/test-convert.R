@@ -3,7 +3,7 @@
 test_that("integers, doubles, vectors and matrices arrive in PARI as given", {
   expect_identical(via_pari(7L), "7")
   expect_identical(via_pari(-7), "-7")
-  expect_identical(via_pari(c(1, 2^60, -3)), "[1, 1152921504606846976, -3]")
+  expect_identical(via_pari(c(1, 2^50, -3)), "[1, 1125899906842624, -3]")
   expect_identical(via_pari(c(a = 1L, a = 2L)), "[1, 2]")
   expect_identical(via_pari(matrix(1:6, 2)), "[1, 3, 5; 2, 4, 6]")
   expect_identical(via_pari(matrix(5)), "Mat(5)")
@@ -16,7 +16,8 @@ test_that("integers and whole doubles come back as they were", {
   local_seed(5)
   n <- 300
   ints <- c(sample.int(.Machine$integer.max, n) * sample(c(-1L, 1L), n, TRUE), 0L)
-  whole <- trunc(random_doubles(4 * n))
+  # every size up to the largest whole double that is taken
+  whole <- trunc(stats::runif(n, -1, 1) * 2^sample(1:53, n, TRUE))
   expect_identical(as.integer(to_pari(ints)), ints)
   expect_identical(as.double(to_pari(ints)), as.double(ints))
   # identical() takes -0 for 0
@@ -74,12 +75,12 @@ test_that("pari_real() holds the precision it was given", {
   for (digits in c(19, 38, 57)) {
     x <- pari_real("0.1", digits)
     bits <- floor(digits * log2(10))
-    expect_match(as.character(floor(x * 2^bits)), "^[0-9]+$")
-    expect_error(floor(x * 2^(bits + 70)), class = "zupari_e_PREC_error")
+    expect_match(as.character(floor(x * sprintf("2^%d", bits))), "^[0-9]+$")
+    expect_error(floor(x * sprintf("2^%d", bits + 70)), class = "zupari_e_PREC_error")
   }
   # text longer than the precision is held at the precision
   long <- pari_real(paste0("0.", strrep("3", 200)), 19)
-  expect_error(floor(long * 2^(floor(19 * log2(10)) + 70)), class = "zupari_e_PREC_error")
+  expect_error(floor(long * "2^133"), class = "zupari_e_PREC_error")
 })
 
 test_that("text is GP source, one value for each string", {
@@ -91,10 +92,11 @@ test_that("text is GP source, one value for each string", {
     expect_error(to_pari(text), class = "zupari_argument_error")
   }
   expect_error(to_pari("1/0"), class = "zupari_e_INV_error")
-  # a later text frees what an earlier one named
+  # a later text frees what an earlier one named, and reuses its memory
   expect_identical(
-    via_pari(c("zupari_l = [1, 2^99]", "zupari_l", "zupari_l = 0; kill(zupari_l); 3")),
-    gp("[[1, 2^99], [1, 2^99], 3]")
+    via_pari(c("zupari_l = vector(60, i, i); 1", "zupari_l", "kill(zupari_l); 2",
+               "zupari_m = vector(60, i, -i); 3", "kill(zupari_m); 4")),
+    gp("[1, vector(60, i, i), 2, 3, 4]")
   )
 })
 
@@ -152,7 +154,7 @@ test_that("conversions survive a collection at every allocation", {
   skip_on_cran() # slow
   on.exit(gctorture(FALSE))
   gctorture(TRUE)
-  x <- to_pari(list(matrix(c(1, 2^70), 1), "1/4", 3L))
+  x <- to_pari(list(matrix(c(1, 2^50), 1), "1/4", 3L))
   items <- as.list(x)
   m <- as.double(items[[1]])
   y <- items[[2]] + 1L
@@ -161,7 +163,7 @@ test_that("conversions survive a collection at every allocation", {
   e <- tryCatch(as.integer(y), error = identity)
   r <- as.double(pari_real(c("0.5", "2"), 38))
   gctorture(FALSE)
-  expect_identical(m, matrix(c(1, 2^70), 1))
+  expect_identical(m, matrix(c(1, 2^50), 1))
   expect_identical(as.character(y), "5/4")
   expect_true(less)
   expect_identical(n, 3L)

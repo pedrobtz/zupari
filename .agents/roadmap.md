@@ -13,7 +13,7 @@ with one sub-issue per stage.
 | 0 | [Package identity](#stage-0--package-identity) | quick | [#2](https://github.com/pedrobtz/zupari/issues/2) | [#13](https://github.com/pedrobtz/zupari/pull/13) | 2027-01-01 |
 | 1 | [Vendor PARI](#stage-1--vendor-pari) | full | [#3](https://github.com/pedrobtz/zupari/issues/3) | [#14](https://github.com/pedrobtz/zupari/pull/14) | 2027-01-01 |
 | 2 | [Handles and errors](#stage-2--handles-and-errors) | quick | [#4](https://github.com/pedrobtz/zupari/issues/4) | [#16](https://github.com/pedrobtz/zupari/pull/16) | 2027-01-01 |
-| 3 | [Conversion](#stage-3--conversion) | quick | [#5](https://github.com/pedrobtz/zupari/issues/5) | | |
+| 3 | [Conversion](#stage-3--conversion) | quick | [#5](https://github.com/pedrobtz/zupari/issues/5) | PRNUM | 2027-01-01 |
 | 4 | [Calling any function](#stage-4--calling-any-function) | quick | [#6](https://github.com/pedrobtz/zupari/issues/6) | | |
 | 5 | [Interrupts, forks and saving](#stage-5--interrupts-forks-and-saving) | full | [#7](https://github.com/pedrobtz/zupari/issues/7) | | |
 | 6 | [Assurance](#stage-6--assurance) | quick | [#8](https://github.com/pedrobtz/zupari/issues/8) | | |
@@ -269,6 +269,20 @@ and nothing PARI does wrong can take R down.
 - Every test above exists and was seen to fail.
 - No conversion path returns a rounded value without an error.
 
+**Deviations.**
+
+- 2027-01-01: no conversion to `zuint` types. `zuint` is on r-universe and not on
+  CRAN, so it would need an extra repository. It waits until after 0.1.0 (design
+  §3).
+
+**Found here for later stages.**
+
+- Stage 4: `check_value()` in `R/convert.R` and `describe()` in `src/gen.c` are the
+  conversion for the arguments of `pari_call()`. They refuse `TRUE` and `FALSE`.
+- Stage 6: GP reads at most 19 digits of an exponent, leading zeros included, so
+  the text `1e` with twenty zeros and a 1 is 1 and not 10. `pari_real()` refuses
+  such text.
+
 **Design.** [§4](design.md#4-public-r-api-proposed),
 [§3](design.md#3-position-in-the-zu-family).
 
@@ -473,6 +487,8 @@ fixed.
 
 ## After 0.1.0
 
+- [§3](design.md#3-position-in-the-zu-family): conversion to `zuint` types, which
+  waits for `zuint` to be on CRAN.
 - [§2](design.md#2-scope): R-shaped results and more named functions, which
   wait for evidence of which functions are used.
 - [§13](design.md#13-open-questions), Q6: the optional data packages, which
