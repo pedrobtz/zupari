@@ -99,13 +99,14 @@ by request. No R package was found for Singular, NTL or LinBox.
 ## 2. Scope
 
 **0.1.0:** start-up and shutdown of PARI inside R; handles; parsing GP
-expressions; calling any GP function by name; conversion both ways for
+expressions; calling any GP function by name; about 20 named `pari_*()`
+functions (§4); conversion both ways for
 integers, rationals, reals, `Mod` values, polynomials, vectors and
 matrices; errors and interrupts.
 
-**0.2.0:** typed wrappers with R-shaped results for the functions people
-reach for first: `factor`, `isprime`, `nextprime`, `znorder`, `polroots`,
-`nffactor`, `nfinit`, `bnfinit`, `ellinit`, `ellap`, `ellrank`.
+**0.2.0:** R-shaped results, such as a data frame of factors, and more named
+functions: `nffactor`, `nfinit`, `ellap`, `ellrank`. An R-shaped result gets
+its own name or argument, so that no 0.1.0 function changes what it returns.
 
 **Out, with reasons:** `parfor` and PARI's threads (R is single-threaded
 and the thread-safe build is a different ABI); plotting; `install()` and
@@ -128,6 +129,10 @@ download helper may come later).
 ## 4. Public R API (proposed)
 
 ```r
+pari_gcd(12, 18)                     # common functions have their own name
+pari_fibonacci(50)
+pari_polroots("x^3 - 2")             # text is read as a GP expression
+
 x  <- pari("2^127 - 1")              # parse a GP expression, get a handle
 pari_call("isprime", x)              # any GP function, by name
 f  <- pari_call("factor", pari("2^128 + 1"))
@@ -143,6 +148,20 @@ pari_call("ellap", E, 7L)
 pari_options(stack = "64M", stack_max = "4G", precision = 38)
 ```
 
+- **Named functions.** Common GP functions are exported as `pari_*()`, each
+  with a help page and named arguments. They are the main style in the
+  documentation. In 0.1.0: `pari_gcd`, `pari_lcm`, `pari_factor`,
+  `pari_divisors`, `pari_isprime`, `pari_nextprime`, `pari_precprime`,
+  `pari_primes`, `pari_primepi`, `pari_eulerphi`, `pari_moebius`,
+  `pari_numdiv`, `pari_sigma`, `pari_znorder`, `pari_binomial`,
+  `pari_fibonacci`, `pari_bernfrac`, `pari_zeta`, `pari_polroots`,
+  `pari_bnfinit` and `pari_ellinit`. Each returns what `pari_call()` returns
+  for the same function.
+- **Every other function** is reached through `pari_call("name", ...)`. There
+  is no `pari$name()` form (maintainer, 2027-01-01), and no wrapper for all of
+  PARI's roughly 1,100 functions, because each export needs a help page.
+- **Text arguments** of both are read as GP expressions. A GP function that
+  needs text takes it quoted for GP: `'"abc"'`.
 - A handle is an external pointer of class `zupari_gen`. Arithmetic
   operators on handles call PARI.
 - R integers and whole doubles convert on the way in. A double with a
@@ -321,9 +340,10 @@ overturn.
 - **D3. Vendor PARI with its native kernel.** No GMP, no system library.
   Decided 2027-01-01 with D1. Linking a system `libpari` would give up the
   installation argument.
-- **D4. Generic call first, typed wrappers second.** 0.1.0 exposes
-  everything through `pari_call()`; R-shaped wrappers wait for 0.2.0 and
-  for evidence of which functions are used.
+- **D4. Generic call, and names for the common functions.** 0.1.0 reaches
+  everything through `pari_call()` and names about 20 functions `pari_*()`
+  (§4). Decided 2027-01-01 by the maintainer. R-shaped results wait for
+  0.2.0.
 - **D5. No implicit rounding,** in either direction (§4).
 - **D6. Single-threaded.** PARI's thread-safe build is not used.
 - **D7. `pari_` prefix** for functions and `zupari_*_error` for
