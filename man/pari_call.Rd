@@ -58,6 +58,12 @@ A function that \code{\link[=pari]{pari()}} defined can be called in the same wa
 copies, so it never changes the value behind a handle.
 }
 
+\section{Structures}{
+A number field or an elliptic curve is a vector in PARI, in which PARI also keeps
+what it computes later. So its printed text can grow after a call. Its parts do not
+change: read them with \code{pari_get()}.
+}
+
 \section{What cannot be called}{
 Some functions take a piece of GP code or a variable and not a value: \code{sum},
 \code{for}, \code{intnum}, \code{if} and \code{listput} are examples. They raise an error of class

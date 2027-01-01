@@ -164,6 +164,18 @@ test_that("a name that is not a function is refused", {
   }
 })
 
+test_that("a helper of PARI cannot be called through call() either", {
+  # it does not check its arguments, and would read past the end of them
+  for (name in c("_parfor_worker", "_polclass_worker")) {
+    code <- sprintf("\"%s\"", name)
+    expect_error(
+      pari_call("call", code, "[[1, 2], 3, 4]"),
+      class = "zupari_e_NOTFUNC_error"
+    )
+  }
+  expect_gp(pari_call("call", '"gcd"', c(12, 18)), "6")
+})
+
 test_that("named arguments are refused", {
   expect_error(pari_call("gcd", x = 12, y = 18), class = "zupari_argument_error")
   expect_error(pari_call("gcd", 12, y = 18), class = "zupari_argument_error")

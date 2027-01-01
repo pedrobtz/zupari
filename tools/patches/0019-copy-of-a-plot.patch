@@ -1,0 +1,26 @@
+Copy the whole of each object in plotcopy(), and no more.
+
+The start of a plot, which every one has, is shorter than what was copied, so the
+copy read past the end of it. A move, an arc and a filled arc are longer, so their
+copies had no end, and drawing one read past it. They were not shifted either.
+
+Found by calling every kind of GP function by name under ASan. Test: selftest "a
+copied plot", under ASan.
+
+--- a/src/graph/plotport.c
++++ b/src/graph/plotport.c
+@@ -809,11 +809,12 @@
+     RectObj *o;
+     switch(RoType(R))
+     {
+-      case ROt_PT:
++      case ROt_NULL: continue;
++      case ROt_MV: case ROt_PT:
+         o = (RectObj*)cp(R, sizeof(RectObj1P));
+         RoPTx(o) += x; RoPTy(o) += y;
+         break;
+-      case ROt_LN: case ROt_BX: case ROt_FBX:
++      case ROt_LN: case ROt_AC: case ROt_FAC: case ROt_BX: case ROt_FBX:
+         o = (RectObj*)cp(R, sizeof(RectObj2P));
+         RoLNx1(o) += x; RoLNy1(o) += y;
+         RoLNx2(o) += x; RoLNy2(o) += y;

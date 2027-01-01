@@ -217,3 +217,25 @@ Patches, in the order applied:
   Found by the R suite under UBSan. Test: selftest "a request past the address
   space", under UBSan.
 
+
+0019-copy-of-a-plot.patch
+  Copy the whole of each object in plotcopy(), and no more.
+
+  The start of a plot, which every one has, is shorter than what was copied, so the
+  copy read past the end of it. A move, an arc and a filled arc are longer, so their
+  copies had no end, and drawing one read past it. They were not shifted either.
+
+  Found by calling every kind of GP function by name under ASan. Test: selftest "a
+  copied plot", under ASan.
+
+
+0020-no-call-of-a-helper.patch
+  Refuse to call a helper of PARI by its name in call().
+
+  PARI's table has about a hundred functions such as _parfor_worker, which other
+  functions of PARI call with values they have checked. GP source text cannot name
+  them, but call("_parfor_worker", [[1,2],3]) could, and read past the end of a block.
+
+  Found by calling functions by name in tools/fuzz/harness.c under ASan. Test:
+  selftest "helpers of PARI", and test-call.R.
+

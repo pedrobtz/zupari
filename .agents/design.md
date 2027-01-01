@@ -271,6 +271,9 @@ Decided 2027-01-01, in Stage 4:
   `gcharlocal`, of which PARI cannot make a closure.
 - **Functions of GP code** are called in the same way, on copies of the values behind
   handles, because `f(~x)` may change its argument.
+- **Structures keep results.** PARI stores what it computes from a curve or a field
+  inside that value, behind the handle too. So the text of such a handle can grow. That
+  is a cache: the parts that were there do not change.
 - **Only names.** An operator or a helper of PARI, such as `_+_`, is not a name.
   Operators have R's notation. `pari_get(x, name)` reads `x.name`. An unknown name of
   either kind raises `zupari_function_error`.

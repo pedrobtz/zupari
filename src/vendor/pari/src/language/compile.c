@@ -2123,6 +2123,8 @@ call0(GEN fun, GEN args)
   switch(typ(fun))
   {
     case t_STR:
+      if (*GSTR(fun) == '_' && isalpha((unsigned char)GSTR(fun)[1]))
+        pari_err(e_NOTFUNC, fun); /* a helper, which does not check its input */
       fun = strtofunction(GSTR(fun));
     case t_CLOSURE: /* fall through */
       return closure_callgenvec(fun, args);

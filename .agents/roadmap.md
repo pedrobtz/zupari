@@ -340,6 +340,9 @@ have an R function of their own.
 - 2027-01-01: LMFDB began to ask for a browser during the download, so one field of the
   list and the page with its licence were not fetched. Nothing was done to get past
   it. Six curves and five fields are in the list.
+- 2027-01-01: this stage patches PARI. Calling functions by name under the address
+  sanitizer found `plotcopy()` reading past the end of an object (0019), and GP's
+  `call()` reaching helpers that do not check their arguments (0020).
 - 2027-01-01: 46 of the 252 signatures are unsupported, each with its reason in
   `tests/testthat/data/signatures-unsupported.tsv`.
 
