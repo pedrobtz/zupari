@@ -42,3 +42,6 @@ jobs:
       # repository variable R_ACTIONS_PR_CI.
       quick-runners: '[{"os": "ubuntu-latest", "r": "release"}]'
       quick-containers: '[]'
+      # About 150 source files of PARI.
+      env: |
+        MAKEFLAGS=-j4

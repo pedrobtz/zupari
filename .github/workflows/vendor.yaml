@@ -1,0 +1,23 @@
+# Runs tools/vendor/verify: the pinned tarball and the files under tools/ give
+# exactly the committed tree. Never on a push (.agents/roadmap.md, "CI plan").
+on:
+  pull_request:
+    types: [labeled]
+  schedule:
+    - cron: "27 7 * * 6"
+  workflow_dispatch:
+
+name: vendor
+
+permissions:
+  contents: read
+
+jobs:
+  vendor:
+    if: github.event_name != 'pull_request' || github.event.label.name == 'full-ci'
+    uses: pedrobtz/r-actions/.github/workflows/vendor.yml@v1
+    with:
+      # A new or changed patch changes the tree and not the manifest.
+      must-update: |
+        tools/vendor/manifest.tsv | tools/vendor/ | tools/patches/
+        tools/vendor/checksums.sha256

@@ -1,0 +1,73 @@
+# The checks for compiled code. Never on a push: it starts when `full-ci` is
+# added, weekly and on demand (.agents/roadmap.md, "CI plan").
+on:
+  pull_request:
+    types: [labeled]
+  schedule:
+    - cron: "32 7 * * 6"
+  workflow_dispatch:
+
+name: native-checks
+
+permissions:
+  contents: read
+
+# PARI is about 150 source files, so every job compiles in parallel and has
+# more than the default 15 minutes on a pull request.
+jobs:
+  sanitizers:
+    if: github.event_name != 'pull_request' || github.event.label.name == 'full-ci'
+    uses: pedrobtz/r-actions/.github/workflows/sanitizers.yml@v1
+    with:
+      asan: true
+      profile: auto
+      env: |
+        MAKEFLAGS=-j4
+      pr-timeout-minutes: 45
+
+  valgrind:
+    if: github.event_name != 'pull_request' || github.event.label.name == 'full-ci'
+    uses: pedrobtz/r-actions/.github/workflows/valgrind.yml@v1
+    with:
+      profile: auto
+      env: |
+        MAKEFLAGS=-j4
+      pr-timeout-minutes: 45
+
+  lto:
+    if: github.event_name != 'pull_request' || github.event.label.name == 'full-ci'
+    uses: pedrobtz/r-actions/.github/workflows/lto.yml@v1
+    with:
+      env: |
+        MAKEFLAGS=-j4
+      pr-timeout-minutes: 45
+
+  rchk:
+    if: github.event_name != 'pull_request' || github.event.label.name == 'full-ci'
+    uses: pedrobtz/r-actions/.github/workflows/rchk.yml@v1
+    with:
+      # PARI makes no R API call.
+      exclude-objects: |
+        vendor/*
+      fail-on-findings: true
+      env: |
+        MAKEFLAGS=-j4
+      pr-timeout-minutes: 45
+
+  analyzers:
+    if: github.event_name != 'pull_request' || github.event.label.name == 'full-ci'
+    uses: pedrobtz/r-actions/.github/workflows/analyzers.yml@v1
+    with:
+      skip: |
+        src/vendor
+      fail-on-findings: true
+      pr-timeout-minutes: 45
+
+  cran-special:
+    if: github.event_name != 'pull_request' || github.event.label.name == 'full-ci'
+    uses: pedrobtz/r-actions/.github/workflows/cran-special.yml@v1
+    with:
+      profile: auto
+      env: |
+        MAKEFLAGS=-j4
+      pr-timeout-minutes: 45
