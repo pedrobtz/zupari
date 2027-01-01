@@ -124,3 +124,17 @@ Patches, in the order applied:
 
   Test: selftest "endless recursion" under AddressSanitizer on Linux.
 
+
+0011-free-buffers-after-an-error.patch
+  Keep every input buffer where a host can find it.
+
+  Evaluating a string, a stream or a file read its text into a buffer that only
+  the function itself knew. An error jumped past the call that frees it, and
+  each failed evaluation leaked about 1 kB. The buffers are now on PARI's own
+  stack of buffers, and the bridge frees what an entry left there.
+
+  Test: selftest "errors leave no buffer behind"; LeakSanitizer over the selftest
+  on Linux.
+  Two smaller leaks go with it: the text of a stack overflow's hint, and the
+  stack of buffers itself when PARI closes.
+

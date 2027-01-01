@@ -886,13 +886,9 @@ closure_eval(GEN C)
   long j, nbmvar=0, nblvar=0, nblock=0;
   long pc, t;
 #ifdef STACK_CHECK
-#ifdef __GNUC__
-  void *stacktop = __builtin_frame_address(0);
-#else
-  GEN stackelt;
-  void *stacktop = (void*)&stackelt;
-#endif
-  if (PARI_stack_limit && stacktop <= PARI_stack_limit)
+  GEN stackelt = NULL;
+  (void)stackelt;
+  if (PARI_stack_limit && PARI_STACK_TOP(stackelt) <= PARI_stack_limit)
     pari_err(e_MISC, "deep recursion");
 #endif
   t = trace_push(0, C);

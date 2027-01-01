@@ -28,6 +28,13 @@ void compile_varerr(const char *str);
 
 #ifdef STACK_CHECK
 extern THREAD void *PARI_stack_limit;
+/* Where the C stack is now. The address of the local variable x will not do
+ * under AddressSanitizer, which may keep x elsewhere. */
+#ifdef __GNUC__
+#  define PARI_STACK_TOP(x) __builtin_frame_address(0)
+#else
+#  define PARI_STACK_TOP(x) ((void*)&(x))
+#endif
 #endif
 
 extern entree  **varentries;

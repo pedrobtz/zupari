@@ -1311,6 +1311,7 @@ pari_close_opts(ulong init_opts)
   pari_thread_close();
   pari_close_export();
   pari_close_files();
+  pari_close_buffers();
   pari_close_homedir();
   if (!(init_opts&INIT_noINTGMPm)) pari_kernel_close();
 
@@ -1796,7 +1797,7 @@ pari_err2str(GEN e)
     const char *what = numerr == e_STACK? "PARI": "thread";
     const char *var = numerr == e_STACK? "parisizemax": "threadsizemax";
     size_t s = numerr == e_STACK? pari_mainstack->vsize: GP_DATA->threadsizemax;
-    char *hint = (char *) pari_malloc(512*sizeof(char));
+    char hint[512];
     char *buf = (char *) pari_malloc(512*sizeof(char));
     if (s)
       snprintf(hint,512,"you can increase '%s' using default()", var);

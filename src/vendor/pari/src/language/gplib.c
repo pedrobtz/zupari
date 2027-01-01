@@ -58,11 +58,28 @@ pari_init_buffers(void)
 { pari_stack_init(&s_bufstack, sizeof(Buffer*), (void**)&bufstack); }
 
 void
+pari_close_buffers(void)
+{ kill_buffers_upto(NULL); pari_stack_delete(&s_bufstack); }
+
+void
+push_buffer(Buffer *b)
+{ pari_stack_pushp(&s_bufstack, (void*)b); }
+
+void
 pop_buffer(void)
 {
   if (s_bufstack.n)
-    delete_buffer( bufstack[ --s_bufstack.n ] );
+  {
+    Buffer *b = bufstack[ --s_bufstack.n ];
+    pari_free((void*)b->buf); pari_free((void*)b);
+  }
 }
+
+/* for a host: count the buffers on entry, free the newer ones on exit */
+long
+pari_buffers_count(void) { return s_bufstack.n; }
+void
+pari_buffers_release(long n) { while (s_bufstack.n > n) pop_buffer(); }
 
 /* kill all buffers until B is met or nothing is left */
 void
@@ -974,8 +991,7 @@ filtered_buffer(filtre_t *F)
 {
   Buffer *b = new_buffer();
   init_filtre(F, b);
-  pari_stack_pushp(&s_bufstack, (void*)b);
-  return b;
+  return b; /* new_buffer() has pushed it */
 }
 
 /* parse src of the form s=t (or s="t"), set *ps to s, and *pt to t.

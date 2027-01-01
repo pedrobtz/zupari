@@ -241,15 +241,13 @@ new_buffer(void)
   b->len = 1024;
   b->buf = (char*)pari_malloc(b->len);
   b->buf[0] = 0;
+  push_buffer(b);
   return b;
 }
-/* delete */
+/* delete; also the newer ones, which an error caught by iferr() left behind */
 void
 delete_buffer(Buffer *b)
-{
-  if (!b) return;
-  pari_free((void*)b->buf); pari_free((void*)b);
-}
+{ if (b) kill_buffers_upto_including(b); }
 /* resize */
 void
 fix_buffer(Buffer *b, long newlbuf)

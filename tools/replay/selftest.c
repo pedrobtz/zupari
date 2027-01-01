@@ -71,6 +71,9 @@ huge_realloc(void *data)
 }
 
 static void
+buffers(void *data) { *(long *)data = (long)pari_buffers_count(); }
+
+static void
 stack_top(void *data) { *(int *)data = avma == pari_mainstack->top; }
 
 static void
@@ -98,6 +101,7 @@ main(void)
 {
   const char *text;
   int i, yes = 0, good = 1;
+  long left = 1;
   long size;
   FILE *f;
 
@@ -128,6 +132,7 @@ main(void)
   for (i = 0; i < 2000 && good; i++) good = raises("[1,2]^-1/0", "e_TYPE");
   check(good && gives("1+1", "2"), "2000 errors in a row");
   check(zp_run(stack_top, &yes) == ZP_OK && yes, "stack given back");
+  check(zp_run(buffers, &left) == ZP_OK && left == 0, "errors leave no buffer behind");
   check(raises("vector(10^7,i,i)", "e_STACK") && gives("1+1", "2"), "stack overflow");
   zp_eval("f(n)=1+f(n+1)", &text);
   check(raises("f(1)", "e_MISC") && gives("1+1", "2"),

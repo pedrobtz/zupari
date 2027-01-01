@@ -87,6 +87,7 @@ zp_run(void (*body)(void *), void *data)
   struct gp_context saved;
   volatile int phase = 0;
   volatile zp_status status = ZP_OK;
+  volatile long buffers;
   int jumped;
 
   if (!started) return ZP_NOT_STARTED;
@@ -100,6 +101,7 @@ zp_run(void (*body)(void *), void *data)
   pari_stackcheck_init(&jumped);
 #endif
   gp_context_save(&saved);
+  buffers = pari_buffers_count();
   jumped = sigsetjmp(env, 0);
   if (phase == 0)
   {
@@ -112,6 +114,7 @@ zp_run(void (*body)(void *), void *data)
     phase = 2;
     if (status == ZP_ERROR) gp_context_restore(&saved);
     else if (status == ZP_RESIZED) tmp_restore(saved.file.file);
+    pari_buffers_release(buffers);
     set_avma(pari_mainstack->top);
     parivstack_reset();
   }
