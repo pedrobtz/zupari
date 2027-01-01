@@ -52,7 +52,7 @@
 <!-- badges: start -->
 
 <p>zupari brings the <a href="https://pari.math.u-bordeaux.fr/" class="external-link">PARI</a> number theory library to R. PARI factors integers, tests primes, and works with polynomials, number fields, elliptic curves and L-functions, all in exact arithmetic.</p>
-<p><strong>This package is at an early stage. It has no functions yet, and nothing below works.</strong> The <a href="https://github.com/pedrobtz/zupari/blob/main/.agents/roadmap.md" class="external-link">roadmap</a> shows what comes next.</p>
+<p><strong>This package is at an early stage.</strong> You can evaluate GP expressions. The rest of what is planned does not work yet. The <a href="https://github.com/pedrobtz/zupari/blob/main/.agents/roadmap.md" class="external-link">roadmap</a> shows what comes next.</p>
 <div class="section level2">
 <h2 id="what-is-planned">What is planned<a class="anchor" aria-label="anchor" href="#what-is-planned"></a>
 </h2>
@@ -63,27 +63,26 @@
 </ul>
 </div>
 <div class="section level2">
-<h2 id="planned-use">Planned use<a class="anchor" aria-label="anchor" href="#planned-use"></a>
+<h2 id="use">Use<a class="anchor" aria-label="anchor" href="#use"></a>
 </h2>
-<p>These examples show the plan. They do not run today.</p>
 <div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://pedrobtz.github.io/zupari/">zupari</a></span><span class="op">)</span></span>
 <span></span>
 <span><span class="co"># Evaluate a GP expression</span></span>
-<span><span class="va">x</span> <span class="op">&lt;-</span> <span class="fu">pari</span><span class="op">(</span><span class="st">"2^128 + 1"</span><span class="op">)</span></span>
-<span></span>
-<span><span class="co"># Call a GP function by name</span></span>
-<span><span class="fu">pari_call</span><span class="op">(</span><span class="st">"isprime"</span>, <span class="va">x</span><span class="op">)</span></span>
-<span><span class="fu">pari_call</span><span class="op">(</span><span class="st">"factor"</span>, <span class="va">x</span><span class="op">)</span></span>
-<span></span>
-<span><span class="co"># Convert to R</span></span>
+<span><span class="va">x</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/pari.html">pari</a></span><span class="op">(</span><span class="st">"2^128 + 1"</span><span class="op">)</span></span>
+<span><span class="fu"><a href="reference/pari.html">pari</a></span><span class="op">(</span><span class="st">"factor(2^128 + 1)"</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/character.html" class="external-link">as.character</a></span><span class="op">(</span><span class="va">x</span><span class="op">)</span></span></code></pre></div>
+<p>Planned, and not there yet:</p>
+<div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="co"># Call a GP function by name</span></span>
+<span><span class="fu">pari_call</span><span class="op">(</span><span class="st">"isprime"</span>, <span class="va">x</span><span class="op">)</span></span>
+<span><span class="fu">pari_call</span><span class="op">(</span><span class="st">"factor"</span>, <span class="va">x</span><span class="op">)</span></span></code></pre></div>
 </div>
 <div class="section level2">
 <h2 id="installation">Installation<a class="anchor" aria-label="anchor" href="#installation"></a>
 </h2>
-<p>The development version installs from GitHub, but it is still empty:</p>
-<div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
+<p>The development version installs from GitHub:</p>
+<div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># install.packages("pak")</span></span>
 <span><span class="fu">pak</span><span class="fu">::</span><span class="fu"><a href="https://pak.r-lib.org/reference/pak.html" class="external-link">pak</a></span><span class="op">(</span><span class="st">"pedrobtz/zupari"</span><span class="op">)</span></span></code></pre></div>
 </div>

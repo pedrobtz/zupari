@@ -1,0 +1,77 @@
+# Evaluate a GP expression
+
+Evaluates an expression written in GP, PARI's own language, and returns
+a handle to its value. The value stays in PARI.
+
+## Usage
+
+``` r
+pari(text)
+```
+
+## Arguments
+
+- text:
+
+  A GP expression: one string.
+
+## Value
+
+A handle of class `zupari_gen`, or `NULL`, invisibly, when the
+expression has no value, like a loop. Printing a handle shows its value.
+See
+[`print.zupari_gen()`](https://pedrobtz.github.io/zupari/reference/zupari_gen.md).
+
+## Details
+
+PARI starts on first use. One PARI runs for the whole R session, so a
+variable or a function that one expression defines is there for the
+next.
+
+The text may have several lines. Statements are separated by a semicolon
+or a new line, and the value is the last one's. What the expression
+prints appears in R once it has ended.
+
+A handle does not survive the session: it is lost by
+[`saveRDS()`](https://rdrr.io/r/base/readRDS.html) or in a saved
+workspace. Convert it with
+[`as.character()`](https://rdrr.io/r/base/character.html) first.
+
+## What GP code cannot do
+
+The expression can compute, and nothing else. It cannot read or write
+files, run programs, load code, or read environment variables. Trying is
+an error.
+
+## Errors
+
+Every error has class `zupari_error`. An error raised by PARI also has a
+class made from PARI's name for it: a division by zero is `e_INV` in
+PARI and has class `zupari_e_INV_error`. Others are
+`zupari_e_SYNTAX_error`, `zupari_e_TYPE_error`, `zupari_e_DOMAIN_error`,
+`zupari_e_STACK_error` when the computation needs more than
+[`pari_options()`](https://pedrobtz.github.io/zupari/reference/pari_options.md)
+allows, `zupari_e_ARCH_error` for what is switched off, and
+`zupari_e_MISC_error`. An argument that is not valid raises
+`zupari_argument_error`. PARI works normally after an error.
+
+## Examples
+
+``` r
+pari("2^127 - 1")
+#> 170141183460469231731687303715884105727
+pari("factor(2^64 + 1)")
+#> [274177, 1; 67280421310721, 1]
+
+# Definitions stay
+pari("area(a, b) = a * b")
+#> (a,b)->a*b
+pari("area(6, 7)")
+#> 42
+
+tryCatch(
+  pari("1 / 0"),
+  zupari_e_INV_error = function(e) conditionMessage(e)
+)
+#> [1] "impossible inverse in gdiv: 0."
+```

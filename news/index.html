@@ -37,6 +37,12 @@
 <h2 class="pkg-version" data-toc-text="0.0.0.9000" id="zupari-0009000">zupari 0.0.0.9000<a class="anchor" aria-label="anchor" href="#zupari-0009000"></a></h2>
 <ul><li>Package set up under the GPL (version 2 or later).</li>
 <li>PARI 2.19.1 is compiled into the package. Installing it takes a C compiler and no other software. <code><a href="../reference/pari_version.html">pari_version()</a></code> returns the version of the library (<a href="https://github.com/pedrobtz/zupari/issues/3" class="external-link">#3</a>).</li>
+<li>
+<code><a href="../reference/pari.html">pari()</a></code> evaluates a GP expression and returns a handle. <code><a href="https://rdrr.io/r/base/print.html" class="external-link">print()</a></code> shows it cut to the console width, and <code><a href="https://rdrr.io/r/base/character.html" class="external-link">as.character()</a></code> gives its whole text (<a href="https://github.com/pedrobtz/zupari/issues/4" class="external-link">#4</a>).</li>
+<li>
+<code><a href="../reference/pari_options.html">pari_options()</a></code> sets the size of PARI’s stack, its limit and the precision of real numbers (<a href="https://github.com/pedrobtz/zupari/issues/4" class="external-link">#4</a>).</li>
+<li>An error in PARI is an R condition of class <code>zupari_error</code>, with a subclass named after PARI’s own name for it, such as <code>zupari_e_INV_error</code> (<a href="https://github.com/pedrobtz/zupari/issues/4" class="external-link">#4</a>).</li>
+<li>GP code cannot read or write files, start programs or read environment variables (<a href="https://github.com/pedrobtz/zupari/issues/4" class="external-link">#4</a>).</li>
 </ul></div>
   </main></div>
 
