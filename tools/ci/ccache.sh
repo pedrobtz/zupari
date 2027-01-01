@@ -4,8 +4,8 @@
 # of R-CMD-check.yaml, and only on GitHub's Ubuntu runners: macOS, Windows and the
 # containers do not set ImageOS to this, and nothing happens there.
 #
-# ccache goes in front of the compiler on the PATH, under the compiler's name. So
-# CC and its flags are R's own, in the log and in what the check reports.
+# The user Makevars puts ccache in front of R's own compiler and changes no flag.
+# The check asks the compiler for its version through ccache and gets the same.
 set -eu
 
 case "${ImageOS:-}" in
@@ -13,17 +13,23 @@ case "${ImageOS:-}" in
   *) echo "ccache: not for this job"; exit 0 ;;
 esac
 
-if ! { sudo apt-get install -y -q ccache ||
-       { sudo apt-get update -q && sudo apt-get install -y -q ccache; }; }; then
+if ! sudo apt-get install -y -q ccache; then
   echo "ccache: not installed, so PARI is compiled twice"
   exit 0
 fi
 
-echo /usr/lib/ccache >> "$GITHUB_PATH"
-{
-  echo "CCACHE_DIR=$RUNNER_TEMP/ccache"
-  # The two builds are in two directories. Only debug information has the name.
-  echo "CCACHE_NOHASHDIR=true"
-  echo "CCACHE_MAXSIZE=1G"
-} >> "$GITHUB_ENV"
-ls -l /usr/lib/ccache/gcc
+# The two builds are in two directories. Only debug information has the name.
+export CCACHE_DIR="$RUNNER_TEMP/ccache" CCACHE_NOHASHDIR=true
+printf '%s\n' "CCACHE_DIR=$CCACHE_DIR" "CCACHE_NOHASHDIR=true" >> "$GITHUB_ENV"
+
+cc=$(R CMD config CC)
+mkdir -p ~/.R
+echo "CC = ccache $cc" >> ~/.R/Makevars
+
+# One file compiled by R in two directories: the log must show one hit.
+for dir in "$RUNNER_TEMP/one" "$RUNNER_TEMP/two"; do
+  mkdir -p "$dir"
+  echo 'int zupari_ccache(void) { return 1; }' > "$dir/try.c"
+  (cd "$dir" && R CMD SHLIB try.c)
+done
+ccache --show-stats --verbose
