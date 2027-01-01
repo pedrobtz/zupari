@@ -5,12 +5,13 @@ library(zupari)
 loaded <- pari
 if (identical(commandArgs(TRUE), "baseline")) quit(save = "no")
 
-# PARI's errors here are the point, so nothing is caught but the division.
-pari_options(stack = "2M", stack_max = "20M", precision = 50)
+# Nothing is caught but the division. Sizes are numbers, because R's regular
+# expressions, which read "2M", crash when an allocation of theirs fails.
+pari_options(stack = 2e6, stack_max = 2e7, precision = 50)
 x <- pari("v = [2^200, x^2 + 1/3, \"text\", List([1, 2])]; print(v); v")
 f <- pari("factor(2^64 + 1)")
 e <- tryCatch(pari("1 / 0"), zupari_e_INV_error = function(e) "inverse")
-pari_options(stack_max = "40M")
+pari_options(stack_max = 4e7)
 text <- as.character(x)
 rm(x)
 invisible(gc())

@@ -17,8 +17,8 @@ jobs:
     with:
       run: env R_ENABLE_JIT=0 Rscript --vanilla tools/alloc-exercise.R
       baseline-run: env R_ENABLE_JIT=0 Rscript --vanilla tools/alloc-exercise.R baseline
-      expect-pattern: "not enough memory|cannot allocate|memory exhausted"
-      target-pattern: "not enough memory for PARI|not enough memory"
+      expect-pattern: "not enough memory|cannot allocate|could not allocate|memory exhausted"
+      target-pattern: "not enough memory"
       min-target-hits: 20
       max-allocations: 1500
       timeout-minutes: 60

@@ -222,6 +222,9 @@ and nothing PARI does wrong can take R down.
 - 2027-01-01: Apple's clang has no libFuzzer, so the harness ran here with a
   driver of random mutations under the same sanitizers. Coverage-guided fuzzing
   starts with `fuzz.yaml`.
+- 2027-01-01: `gctorture.yaml`, `fuzz.yaml` and `alloc-failure.yaml` have not run
+  yet. GitHub dispatches a workflow only once it is on the default branch, so their
+  first run comes after the merge.
 
 **Found here for later stages.**
 
