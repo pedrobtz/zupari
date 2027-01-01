@@ -28,6 +28,14 @@ convert it.
 
 ## Details
 
+Use it for GP code.
+[`as.pari()`](https://pedrobtz.github.io/zupari/reference/as.pari.md)
+converts an R value, and the functions such as
+[`pari_factor()`](https://pedrobtz.github.io/zupari/reference/pari_factor.md)
+and
+[`pari_call()`](https://pedrobtz.github.io/zupari/reference/pari_call.md)
+take R values and text as they are.
+
 PARI starts on first use. One PARI runs for the whole R session, so a
 variable or a function that one expression defines is there for the
 next.

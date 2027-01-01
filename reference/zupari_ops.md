@@ -85,8 +85,8 @@ entries, and text is read as a GP expression.
 the same meaning. `&`, `|`, `!` and the other functions of R's
 [Math](https://rdrr.io/r/base/groupGeneric.html) group raise an error of
 class `zupari_argument_error`. Use
-[`pari()`](https://pedrobtz.github.io/zupari/reference/pari.md) for
-them.
+[`pari_call()`](https://pedrobtz.github.io/zupari/reference/pari_call.md)
+for them, as in `pari_call("exp", x)`.
 
 ## Examples
 

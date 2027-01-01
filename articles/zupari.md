@@ -8,61 +8,70 @@ library(zupari)
 R’s numbers stop being exact long before number theory gets interesting.
 zupari brings the PARI library into R, so large integers, polynomials
 and number fields stay exact. This page takes one integer, too large for
-R to hold exactly, and evaluates, factors and converts it.
+R to hold exactly, and tests, factors and converts it.
 
 ``` r
 
 n <- "2^128 + 1"
 ```
 
-## Evaluate an expression
+It is text, because R would round the number before PARI sees it. Small
+numbers need no quotes.
 
-[`pari()`](https://pedrobtz.github.io/zupari/reference/pari.md)
-evaluates an expression written in GP, PARI’s own language. It returns a
-handle: the value stays in PARI, so nothing is printed and parsed again
-between calls.
+## Call the common functions
+
+The common functions of PARI have a name in R that starts with `pari_`.
+They take numbers, or text in GP, PARI’s own language. This number is
+not a prime, and its two factors come back in the first column, with
+their exponents in the second.
 
 ``` r
 
-x <- pari(n)
-x
-#> 340282366920938463463374607431768211457
+pari_isprime(n)
+#> 0
+pari_factor(n)
+#> [59649589127497217, 1; 5704689200685129054721, 1]
 ```
 
-Arithmetic on a handle is done by PARI too, so it stays exact.
+The result is a handle: the value stays in PARI. Arithmetic on a handle
+is exact.
 
 ``` r
 
+x <- as.pari(2)^128 + 1
 x - 1
 #> 340282366920938463463374607431768211456
 ```
 
 ## Call any function by name
 
-PARI has many functions, and `pari_call()` reaches all of them the same
-way. Give it the function’s GP name and its arguments. A factorisation
-comes back as a matrix of primes and exponents, which
-[`as.list()`](https://rdrr.io/r/base/list.html) turns into a list of
-columns.
+PARI has more than a thousand functions.
+[`pari_call()`](https://pedrobtz.github.io/zupari/reference/pari_call.md)
+takes the GP name of nearly any of them, and its arguments. Here are the
+two primes again, as the divisors of `x` that are neither 1 nor `x`, and
+the last three digits of `x`.
 
 ``` r
 
-pari_call("isprime", x)
-f <- pari_call("factor", x)
-as.list(f)
+pari_call("divisors", x)
+#> [1, 59649589127497217, 5704689200685129054721, 340282366920938463463374607431...
+pari_call("lift", pari_call("Mod", x, 1000))
+#> 457
+```
+
+For code that is more than one call,
+[`pari()`](https://pedrobtz.github.io/zupari/reference/pari.md) runs GP
+text.
+
+``` r
+
+pari("sum(k = 1, 100, 1/k^2) * 1.")
+#> 1.6349839001848928650771694981803237667
 ```
 
 ## Convert only when it is exact
 
-A value leaves PARI only when you ask, and never as a rounded number.
-Text always works.
-
-``` r
-
-as.character(x)
-#> [1] "340282366920938463463374607431768211457"
-```
-
+[`as.character()`](https://rdrr.io/r/base/character.html) always works.
 [`as.double()`](https://rdrr.io/r/base/double.html) works for `x - 1`, a
 power of two, but `x` itself does not fit a double, so it is an error.
 
@@ -75,20 +84,6 @@ tryCatch(
   zupari_inexact_error = function(e) conditionMessage(e)
 )
 #> [1] "the value is not exactly equal to any double: as.character() gives it in full"
-```
-
-## Handle errors from PARI
-
-An error inside PARI becomes an R condition of class `zupari_error`. You
-can catch it like any other, and the session carries on.
-
-``` r
-
-tryCatch(
-  pari("(2^128 + 1) / 0"),
-  zupari_error = function(e) conditionMessage(e)
-)
-#> [1] "impossible inverse in dvmdii: 0."
 ```
 
 ## Where next

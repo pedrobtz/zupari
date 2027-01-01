@@ -5,46 +5,54 @@ library to R. PARI factors integers, tests primes, and works with
 polynomials, number fields, elliptic curves and L-functions, all in
 exact arithmetic.
 
-**This package is at an early stage.** You can evaluate GP expressions,
-calculate with the results and convert them to R values. Calling a GP
-function by name does not work yet. The
+**This package is at an early stage.** Everything below works.
+Interrupting a long computation and using handles after a fork do not
+yet. The
 [roadmap](https://github.com/pedrobtz/zupari/blob/main/.agents/roadmap.md)
 shows what comes next.
 
-## What is planned
-
-- PARI is compiled into the package. You install zupari and nothing
-  else.
-- You write expressions in GP, PARI’s own language, or call a GP
-  function by name.
-- Values stay in PARI until you ask for an R value. If that value would
-  not be exact, you get an error, not a rounded number.
-
 ## Use
+
+The common functions of PARI have an R function of their own. Small
+numbers go in as they are, and large ones as text, because R would round
+them.
 
 ``` r
 
 library(zupari)
 
-# Evaluate a GP expression
-x <- pari("2^128 + 1")
-pari("factor(2^128 + 1)")
-as.character(x)
-
-# Calculate with it, exactly
-(x - 1) / 3
-
-# An R number, or an error if it would not be exact
-as.double(x - 1)
+pari_gcd(12, 18)
+#> 6
+pari_isprime("2^127 - 1")
+#> 1
+pari_factor("2^128 + 1")
+#> [59649589127497217, 1; 5704689200685129054721, 1]
 ```
 
-Planned, and not there yet:
+[`pari_call()`](https://pedrobtz.github.io/zupari/reference/pari_call.md)
+calls any of PARI’s other functions by its GP name, and
+[`pari()`](https://pedrobtz.github.io/zupari/reference/pari.md) runs
+code in GP, PARI’s own language.
 
 ``` r
 
-# Call a GP function by name
-pari_call("isprime", x)
-pari_call("factor", x)
+pari_call("polcyclo", 12)
+#> x^4 - x^2 + 1
+pari("sum(k = 1, 10, k^2)")
+#> 385
+```
+
+Values stay in PARI, and arithmetic on them is exact. When you ask for
+an R value that would not be exact, you get an error, not a rounded
+number.
+
+``` r
+
+x <- as.pari(2)^128 + 1
+(x - 1) / 3
+#> 340282366920938463463374607431768211456/3
+as.double(x - 1)
+#> [1] 3.402824e+38
 ```
 
 ## Installation

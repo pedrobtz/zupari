@@ -63,7 +63,9 @@ and <a href="zupari_gen.html">as.character()</a> convert it.</p>
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
-    <p>PARI starts on first use. One PARI runs for the whole R session, so a
+    <p>Use it for GP code. <code><a href="as.pari.html">as.pari()</a></code> converts an R value, and the functions such as
+<code><a href="pari_factor.html">pari_factor()</a></code> and <code><a href="pari_call.html">pari_call()</a></code> take R values and text as they are.</p>
+<p>PARI starts on first use. One PARI runs for the whole R session, so a
 variable or a function that one expression defines is there for the next.</p>
 <p>The text may have several lines. Statements are separated by a semicolon or
 a new line, and the value is the last one's. What the expression prints

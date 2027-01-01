@@ -10,8 +10,8 @@
 <script src="../deps/bootstrap-5.3.8/bootstrap.bundle.min.js"></script><link href="../deps/font-awesome-6.5.2/css/all.min.css" rel="stylesheet">
 <link href="../deps/font-awesome-6.5.2/css/v4-shims.min.css" rel="stylesheet">
 <script src="../deps/headroom-0.11.0/headroom.min.js"></script><script src="../deps/headroom-0.11.0/jQuery.headroom.min.js"></script><script src="../deps/bootstrap-toc-1.0.1/bootstrap-toc.min.js"></script><script src="../deps/clipboard.js-2.0.11/clipboard.min.js"></script><script src="../deps/search-1.0.0/autocomplete.jquery.min.js"></script><script src="../deps/search-1.0.0/fuse.min.js"></script><script src="../deps/search-1.0.0/mark.min.js"></script><!-- pkgdown --><script src="../pkgdown.js"></script><meta property="og:title" content="Get started with zupari">
-<meta name="description" content="Evaluate, factor and convert one large integer with PARI.">
-<meta property="og:description" content="Evaluate, factor and convert one large integer with PARI.">
+<meta name="description" content="Test, factor and convert one large integer with PARI.">
+<meta property="og:description" content="Test, factor and convert one large integer with PARI.">
 </head>
 <body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
@@ -66,48 +66,54 @@
 <p>R’s numbers stop being exact long before number theory gets
 interesting. zupari brings the PARI library into R, so large integers,
 polynomials and number fields stay exact. This page takes one integer,
-too large for R to hold exactly, and evaluates, factors and converts
-it.</p>
+too large for R to hold exactly, and tests, factors and converts it.</p>
 <div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">n</span> <span class="op">&lt;-</span> <span class="st">"2^128 + 1"</span></span></code></pre></div>
+<p>It is text, because R would round the number before PARI sees it.
+Small numbers need no quotes.</p>
 <div class="section level2">
-<h2 id="evaluate-an-expression">Evaluate an expression<a class="anchor" aria-label="anchor" href="#evaluate-an-expression"></a>
+<h2 id="call-the-common-functions">Call the common functions<a class="anchor" aria-label="anchor" href="#call-the-common-functions"></a>
 </h2>
-<p><code><a href="../reference/pari.html">pari()</a></code> evaluates an expression written in GP, PARI’s own
-language. It returns a handle: the value stays in PARI, so nothing is
-printed and parsed again between calls.</p>
+<p>The common functions of PARI have a name in R that starts with
+<code>pari_</code>. They take numbers, or text in GP, PARI’s own
+language. This number is not a prime, and its two factors come back in
+the first column, with their exponents in the second.</p>
 <div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">x</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/pari.html">pari</a></span><span class="op">(</span><span class="va">n</span><span class="op">)</span></span>
-<span><span class="va">x</span></span>
-<span><span class="co">#&gt; 340282366920938463463374607431768211457</span></span></code></pre></div>
-<p>Arithmetic on a handle is done by PARI too, so it stays exact.</p>
+<code class="sourceCode R"><span><span class="fu"><a href="../reference/pari_isprime.html">pari_isprime</a></span><span class="op">(</span><span class="va">n</span><span class="op">)</span></span>
+<span><span class="co">#&gt; 0</span></span>
+<span><span class="fu"><a href="../reference/pari_factor.html">pari_factor</a></span><span class="op">(</span><span class="va">n</span><span class="op">)</span></span>
+<span><span class="co">#&gt; [59649589127497217, 1; 5704689200685129054721, 1]</span></span></code></pre></div>
+<p>The result is a handle: the value stays in PARI. Arithmetic on a
+handle is exact.</p>
 <div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">x</span> <span class="op">-</span> <span class="fl">1</span></span>
+<code class="sourceCode R"><span><span class="va">x</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/as.pari.html">as.pari</a></span><span class="op">(</span><span class="fl">2</span><span class="op">)</span><span class="op">^</span><span class="fl">128</span> <span class="op">+</span> <span class="fl">1</span></span>
+<span><span class="va">x</span> <span class="op">-</span> <span class="fl">1</span></span>
 <span><span class="co">#&gt; 340282366920938463463374607431768211456</span></span></code></pre></div>
 </div>
 <div class="section level2">
 <h2 id="call-any-function-by-name">Call any function by name<a class="anchor" aria-label="anchor" href="#call-any-function-by-name"></a>
 </h2>
-<p>PARI has many functions, and <code>pari_call()</code> reaches all of
-them the same way. Give it the function’s GP name and its arguments. A
-factorisation comes back as a matrix of primes and exponents, which
-<code><a href="https://rdrr.io/r/base/list.html" class="external-link">as.list()</a></code> turns into a list of columns.</p>
+<p>PARI has more than a thousand functions. <code><a href="../reference/pari_call.html">pari_call()</a></code>
+takes the GP name of nearly any of them, and its arguments. Here are the
+two primes again, as the divisors of <code>x</code> that are neither 1
+nor <code>x</code>, and the last three digits of <code>x</code>.</p>
 <div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu">pari_call</span><span class="op">(</span><span class="st">"isprime"</span>, <span class="va">x</span><span class="op">)</span></span>
-<span><span class="va">f</span> <span class="op">&lt;-</span> <span class="fu">pari_call</span><span class="op">(</span><span class="st">"factor"</span>, <span class="va">x</span><span class="op">)</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">as.list</a></span><span class="op">(</span><span class="va">f</span><span class="op">)</span></span></code></pre></div>
+<code class="sourceCode R"><span><span class="fu"><a href="../reference/pari_call.html">pari_call</a></span><span class="op">(</span><span class="st">"divisors"</span>, <span class="va">x</span><span class="op">)</span></span>
+<span><span class="co">#&gt; [1, 59649589127497217, 5704689200685129054721, 340282366920938463463374607431...</span></span>
+<span><span class="fu"><a href="../reference/pari_call.html">pari_call</a></span><span class="op">(</span><span class="st">"lift"</span>, <span class="fu"><a href="../reference/pari_call.html">pari_call</a></span><span class="op">(</span><span class="st">"Mod"</span>, <span class="va">x</span>, <span class="fl">1000</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="co">#&gt; 457</span></span></code></pre></div>
+<p>For code that is more than one call, <code><a href="../reference/pari.html">pari()</a></code> runs GP
+text.</p>
+<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="../reference/pari.html">pari</a></span><span class="op">(</span><span class="st">"sum(k = 1, 100, 1/k^2) * 1."</span><span class="op">)</span></span>
+<span><span class="co">#&gt; 1.6349839001848928650771694981803237667</span></span></code></pre></div>
 </div>
 <div class="section level2">
 <h2 id="convert-only-when-it-is-exact">Convert only when it is exact<a class="anchor" aria-label="anchor" href="#convert-only-when-it-is-exact"></a>
 </h2>
-<p>A value leaves PARI only when you ask, and never as a rounded number.
-Text always works.</p>
-<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/character.html" class="external-link">as.character</a></span><span class="op">(</span><span class="va">x</span><span class="op">)</span></span>
-<span><span class="co">#&gt; [1] "340282366920938463463374607431768211457"</span></span></code></pre></div>
-<p><code><a href="https://rdrr.io/r/base/double.html" class="external-link">as.double()</a></code> works for <code>x - 1</code>, a power of
-two, but <code>x</code> itself does not fit a double, so it is an
-error.</p>
+<p><code><a href="https://rdrr.io/r/base/character.html" class="external-link">as.character()</a></code> always works. <code><a href="https://rdrr.io/r/base/double.html" class="external-link">as.double()</a></code>
+works for <code>x - 1</code>, a power of two, but <code>x</code> itself
+does not fit a double, so it is an error.</p>
 <div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/double.html" class="external-link">as.double</a></span><span class="op">(</span><span class="va">x</span> <span class="op">-</span> <span class="fl">1</span><span class="op">)</span></span>
 <span><span class="co">#&gt; [1] 3.402824e+38</span></span>
@@ -116,19 +122,6 @@ error.</p>
 <span>  zupari_inexact_error <span class="op">=</span> <span class="kw">function</span><span class="op">(</span><span class="va">e</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/base/conditions.html" class="external-link">conditionMessage</a></span><span class="op">(</span><span class="va">e</span><span class="op">)</span></span>
 <span><span class="op">)</span></span>
 <span><span class="co">#&gt; [1] "the value is not exactly equal to any double: as.character() gives it in full"</span></span></code></pre></div>
-</div>
-<div class="section level2">
-<h2 id="handle-errors-from-pari">Handle errors from PARI<a class="anchor" aria-label="anchor" href="#handle-errors-from-pari"></a>
-</h2>
-<p>An error inside PARI becomes an R condition of class
-<code>zupari_error</code>. You can catch it like any other, and the
-session carries on.</p>
-<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/conditions.html" class="external-link">tryCatch</a></span><span class="op">(</span></span>
-<span>  <span class="fu"><a href="../reference/pari.html">pari</a></span><span class="op">(</span><span class="st">"(2^128 + 1) / 0"</span><span class="op">)</span>,</span>
-<span>  zupari_error <span class="op">=</span> <span class="kw">function</span><span class="op">(</span><span class="va">e</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/base/conditions.html" class="external-link">conditionMessage</a></span><span class="op">(</span><span class="va">e</span><span class="op">)</span></span>
-<span><span class="op">)</span></span>
-<span><span class="co">#&gt; [1] "impossible inverse in dvmdii: 0."</span></span></code></pre></div>
 </div>
 <div class="section level2">
 <h2 id="where-next">Where next<a class="anchor" aria-label="anchor" href="#where-next"></a>

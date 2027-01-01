@@ -33,7 +33,7 @@
     </div>
 
     <div class="section level2">
-      <h2 id="all-functions">All functions<a class="anchor" aria-label="anchor" href="#all-functions"></a></h2>
+      <h2 id="integers-and-primes">Integers and primes<a class="anchor" aria-label="anchor" href="#integers-and-primes"></a></h2>
 
 
 
@@ -44,10 +44,91 @@
 
       <dl><dt>
 
-          <code><a href="as.double.zupari_gen.html">as.integer(<i>&lt;zupari_gen&gt;</i>)</a></code> <code><a href="as.double.zupari_gen.html">as.double(<i>&lt;zupari_gen&gt;</i>)</a></code> <code><a href="as.double.zupari_gen.html">as.list(<i>&lt;zupari_gen&gt;</i>)</a></code>
+          <code><a href="pari_gcd.html">pari_gcd()</a></code> <code><a href="pari_gcd.html">pari_lcm()</a></code> <code><a href="pari_gcd.html">pari_divisors()</a></code> <code><a href="pari_gcd.html">pari_numdiv()</a></code> <code><a href="pari_gcd.html">pari_sigma()</a></code>
 
         </dt>
-        <dd>Convert a PARI value to an R number or list</dd>
+        <dd>Divisors and multiples</dd>
+
+        <dt>
+
+          <code><a href="pari_factor.html">pari_factor()</a></code>
+
+        </dt>
+        <dd>Factor a number or a polynomial</dd>
+
+        <dt>
+
+          <code><a href="pari_isprime.html">pari_isprime()</a></code> <code><a href="pari_isprime.html">pari_nextprime()</a></code> <code><a href="pari_isprime.html">pari_precprime()</a></code> <code><a href="pari_isprime.html">pari_primes()</a></code> <code><a href="pari_isprime.html">pari_primepi()</a></code>
+
+        </dt>
+        <dd>Prime numbers</dd>
+
+        <dt>
+
+          <code><a href="pari_eulerphi.html">pari_eulerphi()</a></code> <code><a href="pari_eulerphi.html">pari_moebius()</a></code> <code><a href="pari_eulerphi.html">pari_znorder()</a></code>
+
+        </dt>
+        <dd>Arithmetic modulo a number</dd>
+
+        <dt>
+
+          <code><a href="pari_binomial.html">pari_binomial()</a></code> <code><a href="pari_binomial.html">pari_fibonacci()</a></code> <code><a href="pari_binomial.html">pari_bernfrac()</a></code>
+
+        </dt>
+        <dd>Binomial coefficients, Fibonacci and Bernoulli numbers</dd>
+      </dl></div><div class="section level2">
+      <h2 id="functions-polynomials-fields-and-curves">Functions, polynomials, fields and curves<a class="anchor" aria-label="anchor" href="#functions-polynomials-fields-and-curves"></a></h2>
+
+
+
+      <dl></dl></div><div class="section level2">
+
+
+
+
+      <dl><dt>
+
+          <code><a href="pari_zeta.html">pari_zeta()</a></code>
+
+        </dt>
+        <dd>Riemann's zeta function</dd>
+
+        <dt>
+
+          <code><a href="pari_polroots.html">pari_polroots()</a></code>
+
+        </dt>
+        <dd>Roots of a polynomial</dd>
+
+        <dt>
+
+          <code><a href="pari_bnfinit.html">pari_bnfinit()</a></code>
+
+        </dt>
+        <dd>A number field</dd>
+
+        <dt>
+
+          <code><a href="pari_ellinit.html">pari_ellinit()</a></code>
+
+        </dt>
+        <dd>An elliptic curve</dd>
+      </dl></div><div class="section level2">
+      <h2 id="everything-else-in-pari">Everything else in PARI<a class="anchor" aria-label="anchor" href="#everything-else-in-pari"></a></h2>
+
+      <div class="section-desc"><p>Call any GP function by name, or run GP code.</p></div>
+
+      <dl></dl></div><div class="section level2">
+
+
+
+
+      <dl><dt>
+
+          <code><a href="pari_call.html">pari_call()</a></code> <code><a href="pari_call.html">pari_get()</a></code>
+
+        </dt>
+        <dd>Call any GP function by name</dd>
 
         <dt>
 
@@ -55,13 +136,22 @@
 
         </dt>
         <dd>Evaluate a GP expression</dd>
+      </dl></div><div class="section level2">
+      <h2 id="values">Values<a class="anchor" aria-label="anchor" href="#values"></a></h2>
 
-        <dt>
+      <div class="section-desc"><p>Make them, calculate with them and convert them.</p></div>
 
-          <code><a href="pari_options.html">pari_options()</a></code>
+      <dl></dl></div><div class="section level2">
+
+
+
+
+      <dl><dt>
+
+          <code><a href="as.pari.html">as.pari()</a></code>
 
         </dt>
-        <dd>PARI's memory and precision</dd>
+        <dd>Convert an R value to a PARI value</dd>
 
         <dt>
 
@@ -72,10 +162,17 @@
 
         <dt>
 
-          <code><a href="pari_version.html">pari_version()</a></code>
+          <code><a href="zupari_ops.html">Ops(<i>&lt;zupari_gen&gt;</i>)</a></code> <code><a href="zupari_ops.html">Math(<i>&lt;zupari_gen&gt;</i>)</a></code>
 
         </dt>
-        <dd>Version of the PARI library</dd>
+        <dd>Arithmetic and comparison of PARI values</dd>
+
+        <dt>
+
+          <code><a href="as.double.zupari_gen.html">as.integer(<i>&lt;zupari_gen&gt;</i>)</a></code> <code><a href="as.double.zupari_gen.html">as.double(<i>&lt;zupari_gen&gt;</i>)</a></code> <code><a href="as.double.zupari_gen.html">as.list(<i>&lt;zupari_gen&gt;</i>)</a></code>
+
+        </dt>
+        <dd>Convert a PARI value to an R number or list</dd>
 
         <dt>
 
@@ -83,15 +180,32 @@
 
         </dt>
         <dd>The value behind a handle, as text</dd>
+      </dl></div><div class="section level2">
+      <h2 id="settings">Settings<a class="anchor" aria-label="anchor" href="#settings"></a></h2>
+
+
+
+      <dl></dl></div><div class="section level2">
+
+
+
+
+      <dl><dt>
+
+          <code><a href="pari_options.html">pari_options()</a></code>
+
+        </dt>
+        <dd>PARI's memory and precision</dd>
 
         <dt>
 
-          <code><a href="zupari_ops.html">Ops(<i>&lt;zupari_gen&gt;</i>)</a></code> <code><a href="zupari_ops.html">Math(<i>&lt;zupari_gen&gt;</i>)</a></code>
+          <code><a href="pari_version.html">pari_version()</a></code>
 
         </dt>
-        <dd>Arithmetic and comparison of PARI values</dd>
+        <dd>Version of the PARI library</dd>
       </dl></div>
-  </main></div>
+  </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>
+    </nav></aside></div>
 
 
     <footer><div class="pkgdown-footer-left">

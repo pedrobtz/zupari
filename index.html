@@ -52,43 +52,39 @@
 <!-- badges: start -->
 
 <p>zupari brings the <a href="https://pari.math.u-bordeaux.fr/" class="external-link">PARI</a> number theory library to R. PARI factors integers, tests primes, and works with polynomials, number fields, elliptic curves and L-functions, all in exact arithmetic.</p>
-<p><strong>This package is at an early stage.</strong> You can evaluate GP expressions, calculate with the results and convert them to R values. Calling a GP function by name does not work yet. The <a href="https://github.com/pedrobtz/zupari/blob/main/.agents/roadmap.md" class="external-link">roadmap</a> shows what comes next.</p>
-<div class="section level2">
-<h2 id="what-is-planned">What is planned<a class="anchor" aria-label="anchor" href="#what-is-planned"></a>
-</h2>
-<ul>
-<li>PARI is compiled into the package. You install zupari and nothing else.</li>
-<li>You write expressions in GP, PARI’s own language, or call a GP function by name.</li>
-<li>Values stay in PARI until you ask for an R value. If that value would not be exact, you get an error, not a rounded number.</li>
-</ul>
-</div>
+<p><strong>This package is at an early stage.</strong> Everything below works. Interrupting a long computation and using handles after a fork do not yet. The <a href="https://github.com/pedrobtz/zupari/blob/main/.agents/roadmap.md" class="external-link">roadmap</a> shows what comes next.</p>
 <div class="section level2">
 <h2 id="use">Use<a class="anchor" aria-label="anchor" href="#use"></a>
 </h2>
+<p>The common functions of PARI have an R function of their own. Small numbers go in as they are, and large ones as text, because R would round them.</p>
 <div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://pedrobtz.github.io/zupari/">zupari</a></span><span class="op">)</span></span>
 <span></span>
-<span><span class="co"># Evaluate a GP expression</span></span>
-<span><span class="va">x</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/pari.html">pari</a></span><span class="op">(</span><span class="st">"2^128 + 1"</span><span class="op">)</span></span>
-<span><span class="fu"><a href="reference/pari.html">pari</a></span><span class="op">(</span><span class="st">"factor(2^128 + 1)"</span><span class="op">)</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/base/character.html" class="external-link">as.character</a></span><span class="op">(</span><span class="va">x</span><span class="op">)</span></span>
-<span></span>
-<span><span class="co"># Calculate with it, exactly</span></span>
-<span><span class="op">(</span><span class="va">x</span> <span class="op">-</span> <span class="fl">1</span><span class="op">)</span> <span class="op">/</span> <span class="fl">3</span></span>
-<span></span>
-<span><span class="co"># An R number, or an error if it would not be exact</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/base/double.html" class="external-link">as.double</a></span><span class="op">(</span><span class="va">x</span> <span class="op">-</span> <span class="fl">1</span><span class="op">)</span></span></code></pre></div>
-<p>Planned, and not there yet:</p>
+<span><span class="fu"><a href="reference/pari_gcd.html">pari_gcd</a></span><span class="op">(</span><span class="fl">12</span>, <span class="fl">18</span><span class="op">)</span></span>
+<span><span class="co">#&gt; 6</span></span>
+<span><span class="fu"><a href="reference/pari_isprime.html">pari_isprime</a></span><span class="op">(</span><span class="st">"2^127 - 1"</span><span class="op">)</span></span>
+<span><span class="co">#&gt; 1</span></span>
+<span><span class="fu"><a href="reference/pari_factor.html">pari_factor</a></span><span class="op">(</span><span class="st">"2^128 + 1"</span><span class="op">)</span></span>
+<span><span class="co">#&gt; [59649589127497217, 1; 5704689200685129054721, 1]</span></span></code></pre></div>
+<p><code><a href="reference/pari_call.html">pari_call()</a></code> calls any of PARI’s other functions by its GP name, and <code><a href="reference/pari.html">pari()</a></code> runs code in GP, PARI’s own language.</p>
 <div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="co"># Call a GP function by name</span></span>
-<span><span class="fu">pari_call</span><span class="op">(</span><span class="st">"isprime"</span>, <span class="va">x</span><span class="op">)</span></span>
-<span><span class="fu">pari_call</span><span class="op">(</span><span class="st">"factor"</span>, <span class="va">x</span><span class="op">)</span></span></code></pre></div>
+<code class="sourceCode R"><span><span class="fu"><a href="reference/pari_call.html">pari_call</a></span><span class="op">(</span><span class="st">"polcyclo"</span>, <span class="fl">12</span><span class="op">)</span></span>
+<span><span class="co">#&gt; x^4 - x^2 + 1</span></span>
+<span><span class="fu"><a href="reference/pari.html">pari</a></span><span class="op">(</span><span class="st">"sum(k = 1, 10, k^2)"</span><span class="op">)</span></span>
+<span><span class="co">#&gt; 385</span></span></code></pre></div>
+<p>Values stay in PARI, and arithmetic on them is exact. When you ask for an R value that would not be exact, you get an error, not a rounded number.</p>
+<div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">x</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/as.pari.html">as.pari</a></span><span class="op">(</span><span class="fl">2</span><span class="op">)</span><span class="op">^</span><span class="fl">128</span> <span class="op">+</span> <span class="fl">1</span></span>
+<span><span class="op">(</span><span class="va">x</span> <span class="op">-</span> <span class="fl">1</span><span class="op">)</span> <span class="op">/</span> <span class="fl">3</span></span>
+<span><span class="co">#&gt; 340282366920938463463374607431768211456/3</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/double.html" class="external-link">as.double</a></span><span class="op">(</span><span class="va">x</span> <span class="op">-</span> <span class="fl">1</span><span class="op">)</span></span>
+<span><span class="co">#&gt; [1] 3.402824e+38</span></span></code></pre></div>
 </div>
 <div class="section level2">
 <h2 id="installation">Installation<a class="anchor" aria-label="anchor" href="#installation"></a>
 </h2>
 <p>The development version installs from GitHub:</p>
-<div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># install.packages("pak")</span></span>
 <span><span class="fu">pak</span><span class="fu">::</span><span class="fu"><a href="https://pak.r-lib.org/reference/pak.html" class="external-link">pak</a></span><span class="op">(</span><span class="st">"pedrobtz/zupari"</span><span class="op">)</span></span></code></pre></div>
 </div>
