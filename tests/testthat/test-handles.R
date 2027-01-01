@@ -63,3 +63,28 @@ test_that("a handle without a value is an error, not a crash", {
   fake <- structure(1, class = "zupari_gen")
   expect_error(as.character(fake), class = "zupari_handle_error")
 })
+
+test_that("the native calls survive a collection at every allocation", {
+  skip_on_cran() # slow
+  on.exit(gctorture(FALSE))
+  gctorture(TRUE)
+  x <- pari("[2^200, \"a\"]")
+  text <- as.character(x)
+  said <- utils::capture.output(nothing <- pari("print(7)"))
+  e <- tryCatch(pari("1/0"), error = identity)
+  old <- pari_options(precision = 50)
+  pi <- as.character(pari("Pi"))
+  do.call(pari_options, old)
+  again <- as.character(x)
+  gctorture(FALSE)
+  # 2^200 from bc
+  expect_identical(
+    text,
+    "[1606938044258990275541962092341162602522202993782792835301376, \"a\"]"
+  )
+  expect_identical(again, text)
+  expect_null(nothing)
+  expect_identical(said, "7")
+  expect_s3_class(e, "zupari_e_INV_error")
+  expect_identical(pi, "3.1415926535897932384626433832795028841971693993751")
+})

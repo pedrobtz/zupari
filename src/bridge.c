@@ -84,9 +84,9 @@ on_error(GEN e)
     char buf[160];
     size_t limit = pari_mainstack->vsize? pari_mainstack->vsize
                                         : pari_mainstack->rsize;
-    snprintf(buf, sizeof(buf), "the PARI stack overflows: its limit is %llu "
+    snprintf(buf, sizeof(buf), "the PARI stack overflows: its limit is %.0f "
              "bytes, and pari_options(stack_max = ) raises it",
-             (unsigned long long)limit);
+             (double)limit);
     keep(&error_message, buf);
   }
   else
