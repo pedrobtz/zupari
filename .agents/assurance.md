@@ -5,8 +5,7 @@ file (r-actions `assurance.yml`), so keep the headings and table
 columns as they are.
 
 - **Statuses:** a cell is a fact, `gap #<issue>` or `n/a: <reason>`.
-- **Gaps:** nothing is built yet, so every row is a gap. Its issue is the
-  roadmap stage that fills it.
+- **Gaps:** the issue is the roadmap stage that fills it.
 
 ## Kinds
 
@@ -20,11 +19,11 @@ call to r-actions.
 
 | Check         | Status | Where |
 | ------------- | ------ | ----- |
-| sanitizers    | gap #3 |       |
-| valgrind      | gap #3 |       |
-| rchk          | gap #3 |       |
+| sanitizers    | done   | native-checks.yaml |
+| valgrind      | done   | native-checks.yaml |
+| rchk          | done   | native-checks.yaml |
 | gctorture     | gap #4 |       |
-| analyzers     | gap #3 |       |
+| analyzers     | done   | native-checks.yaml |
 | alloc-failure | gap #4 |       |
 | mutation      | gap #8 |       |
 | fuzz          | gap #4 |       |
@@ -38,7 +37,7 @@ One row per boundary the package crosses. An oracle knows the answer.
 <!-- markdownlint-disable MD013 -->
 | Boundary                       | Oracle                                                            | Carried by |
 | ------------------------------ | ----------------------------------------------------------------- | ---------- |
-| PARI's algorithms, as imported | upstream's expected output, `src/test/32`, file by file           | gap #3     |
+| PARI's algorithms, as imported | upstream's expected output, `src/test/32`, file by file           | `tools/replay/run.sh`, in `platforms.yaml` |
 | GP source text, parsed         | parse, print and parse again gives an equal value                 | gap #4     |
 | PARI values, printed           | expected text from PARI's own test suite                          | gap #4     |
 | R values to PARI               | round trip to the original R value; `gmp` for big integers        | gap #5     |

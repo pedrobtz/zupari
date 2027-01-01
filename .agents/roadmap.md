@@ -139,6 +139,25 @@ with a C compiler and nothing else, and gives PARI's own answers.
 - Every audit finding has a patch, or a named later stage that tests it.
 - The address and undefined-behaviour sanitizers are clean over the replay.
 
+**Deviations.**
+
+- 2027-01-01: no `configure.win`, and `configure` probes nothing about the
+  platform. The preprocessor decides it in `paricfg.h` (design §6).
+- 2027-01-01: no `vendor-upstream` caller. r-actions watches GitHub
+  repositories only, and PARI is released from its own site.
+- 2027-01-01: ten files of the corpus are compared with upstream's output after
+  a recorded change, and nine are not run. `tools/replay/exceptions.tsv` gives
+  each reason: an optional data package, or a feature that is compiled out or
+  belongs to the `gp` program.
+
+**Found here for later stages,** from the audit in `tools/patches/README.md`:
+
+- Stage 2: reading and writing files, `~` in file names and plots exported to a
+  file are open to GP text, and `secure` is not set yet. On Windows the whole of
+  `stack_max` is allocated at once. PARI limits its recursion without knowing
+  how much C stack R has used.
+- Stage 5: `iferr()` and interrupts, and the Windows interrupt flag.
+
 **Design.** [§6](design.md#6-vendoring-and-build),
 [§9](design.md#9-testing-and-validation).
 

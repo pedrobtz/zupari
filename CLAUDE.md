@@ -30,8 +30,8 @@ this file. It records the RFC it came from.
 
 ## Current state
 
-Identity and CI are in place. There is no functionality yet, and PARI is not
-vendored. The roadmap in [`.agents/roadmap.md`](.agents/roadmap.md) takes
+PARI is vendored and compiles on all platforms. R can ask only for its version
+(`pari_version()`). The roadmap in [`.agents/roadmap.md`](.agents/roadmap.md) takes
 it to v0.1.0.
 
 ## Versions and dependents
@@ -42,16 +42,50 @@ none, and by design no MIT `zu*` package may import or link to this one (design
 
 ## Commands
 
-Only the shared commands so far. The PARI import script will live in `tools/`.
+Besides the shared ones, all from the package root:
+
+```sh
+tools/vendor/import.sh                    # rebuild src/vendor and the corpus
+tools/vendor/verify                       # the committed tree is the import's
+make -C tools/replay -j4                  # the library and drivers, without R
+(cd tools/replay/build && ./selftest)     # the bridge and the patches
+tools/replay/run.sh                       # PARI's test suite, 3-4 minutes
+tools/replay/run.sh galois lfun           # some files of it
+tools/ci/check-symbols.sh tools/replay/build
+bash tools/ci/platform.sh macos           # what CI runs on each system
+```
+
+For sanitizers, add `BUILD=build-san SAN="-fsanitize=address,undefined"` to
+`make`, and `-d tools/replay/build-san/replay -t 1800` to `run.sh`. With Apple's
+clang, also add `-fno-sanitize=function`. `import.sh` and `verify` download the
+tarball; `import.sh -t <file>` and `verify <file>` use a copy. Do not import
+while a replay runs: it rewrites the corpus.
 
 ## Architecture
 
-To be written as stages land; see `.agents/design.md` §5 and §6. The native
-layer is C. `src/init.c` registers the `.Call` routines, none so far.
+The native layer is C in three parts that do not mix:
+
+- `src/vendor/pari/`: PARI. It has no R header.
+- `src/bridge.c`: the one caller of PARI. It includes PARI's headers and no R
+  header. `src/bridge.h` is its interface in plain C types, without `long`,
+  which PARI redefines on Windows x64.
+- `src/init.c`, `src/version.c`: the `.Call` routines. They include R's headers
+  and `bridge.h`, and no PARI header.
+
+Every entry into PARI goes through `zp_run()`: it catches PARI's errors, gives
+the PARI stack back on every exit and refuses a nested call. So R's jumps and
+PARI's jumps never cross. The bridge links without R, and `tools/replay/`
+tests it that way.
+
+`src/Makevars.in` and `src/Makevars.win` list the vendored objects and are
+written by the import script from the templates in `tools/vendor/`. `configure`
+writes `src/Makevars`, only to add `-fno-strict-aliasing`. Everything that
+differs by platform is decided by the preprocessor, in
+`tools/vendor/paricfg.h`.
 
 ## Invariants that are easy to break
 
-Fixed by the design, not yet implemented. Design §5 has the full rules for
+Fixed by the design, and only partly implemented. Design §5 has the full rules for
 embedding PARI, and each one needs a test.
 
 - **No R API call that can `longjmp` while PARI frames are live.** Convert
@@ -66,16 +100,27 @@ embedding PARI, and each one needs a test.
   unset.** Otherwise a GP string can run shell commands.
 - **Never round silently.** A conversion that is not exact raises
   `zupari_inexact_error`.
+- **A PARI `long` is 64 bits everywhere.** On Windows x64 `long` becomes
+  `long long` by macro. Use PARI's own printf functions, or `%lld` with
+  `(pari_llong)`, in a patch.
 - **Installing needs a C compiler and nothing else.** No Perl and no PARI
   `Configure` on the user's machine; generated files are committed.
 
 ## Testing
 
-Only the scaffold's placeholder test: no conformance suite, helpers or runtime
-to report. `tests/testthat.R` runs the tests of each file in random order when
+Two suites. `tests/testthat/` runs in R. `tools/replay/` is C without R, and is
+not in the tarball:
+
+- `run.sh` sends each file of PARI's `src/test/in` to a process of its own and
+  compares with `src/test/32`. `exceptions.tsv` lists the files that are not
+  run, and those with a recorded deviation in `deviations/`, each with a reason.
+  A mismatch is never a reason. The only normalisations are the line with the
+  total time and carriage returns.
+- `selftest.c` checks what `bridge.h` and the patches promise.
+
+`tests/testthat.R` runs the tests of each file in random order when
 `CI` or `NOT_CRAN` is set, and prints its seed. `ZUPARI_TEST_SEED` repeats an
-order. R CMD check and coverage both run that file. The design (§9)
-plans to replay PARI's own test suite as the main check on the import.
+order. R CMD check and coverage both run that file.
 
 ## Continuous integration
 
@@ -95,6 +140,9 @@ the others to `@v1`.
 | Workflow | Starts on |
 | --- | --- |
 | `R-CMD-check.yaml` | every push to a pull request (one Ubuntu R-release check); full set on `full-ci`, Saturdays and dispatch |
+| `native-checks.yaml` | `full-ci` being added, Saturdays and dispatch: sanitizers, valgrind, LTO, rchk, analyzers, CRAN's special builds |
+| `platforms.yaml` | the same: `tools/ci/platform.sh` on Ubuntu, macOS and Windows; Ubuntu repeats the replay under sanitizers |
+| `vendor.yaml` | the same: `tools/vendor/verify` |
 | `assurance.yaml` | `full-ci` being added, Saturdays and dispatch |
 | `coverage.yaml` | Saturdays and dispatch |
 | `pkgdown.yaml` | a push to main, a release and dispatch |
@@ -107,8 +155,15 @@ because no pull request does.
 ## Vendored native code
 
 PARI 2.19.1, GPL-2.0-or-later, with the portable `none` kernel and without GMP.
-Not vendored yet. To fill in when it is: the location under `src/`, the import
-script and every local patch.
+It is in `src/vendor/pari/`, written by `tools/vendor/import.sh` from the
+tarball that `tools/vendor/manifest.tsv` pins. `PROVENANCE` there lists every
+patch with its reason. `tools/patches/README.md` has the audit: what was found
+unsafe inside R, and which patch or stage deals with it.
+
+To take a new release: change the manifest and `inst/COPYRIGHTS`, run the
+import, rebase the patches that no longer apply, look for new audit findings
+and new upstream `Configure` tests, and replay. No workflow watches for
+releases, because r-actions can only watch GitHub repositories.
 
 Patch PARI whenever its code is not correct or safe inside R: memory, jumps,
 exits, signals, shell or file access. Never edit the vendored files directly.
