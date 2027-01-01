@@ -4,7 +4,11 @@
 #include <R_ext/Rdynload.h>
 #include <R_ext/Visibility.h>
 
+#include "bridge.h"
+#include "zupari.h"
+
 static const R_CallMethodDef call_methods[] = {
+    {"zupari_version", (DL_FUNC) &zupari_version, 0},
     {NULL, NULL, 0}
 };
 
@@ -13,4 +17,10 @@ void attribute_visible R_init_zupari(DllInfo *dll)
     R_registerRoutines(dll, NULL, call_methods, NULL, NULL);
     R_useDynamicSymbols(dll, FALSE);
     R_forceSymbols(dll, TRUE);
+}
+
+void attribute_visible R_unload_zupari(DllInfo *dll)
+{
+    (void) dll;
+    zp_stop();
 }
