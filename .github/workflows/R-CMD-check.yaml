@@ -43,8 +43,6 @@ jobs:
       # repository variable R_ACTIONS_PR_CI.
       quick-runners: '[{"os": "ubuntu-latest", "r": "release"}]'
       quick-containers: '[]'
-      # PARI is compiled twice in a check; this makes the second one a copy.
-      pre-install: bash tools/ci/ccache.sh
       # About 150 source files of PARI.
       env: |
         MAKEFLAGS=-j4

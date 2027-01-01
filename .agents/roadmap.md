@@ -275,6 +275,12 @@ and nothing PARI does wrong can take R down.
   CRAN, so it would need an extra repository. It waits until after 0.1.0 (design
   §3).
 
+- 2027-01-01: the quick check still takes about five minutes, because it compiles
+  PARI twice, for the vignette and for the check. A compiler cache inside the job
+  was tried twice and left out. It worked on a Mac, 76 seconds down to 9, and for a
+  small file on the runner, but there the second compile of PARI found nothing in
+  the cache. The cause is not known.
+
 **Found here for later stages.**
 
 - Stage 4: `check_value()` in `R/convert.R` and `describe()` in `src/gen.c` are the
