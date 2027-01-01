@@ -1797,15 +1797,15 @@ pari_err2str(GEN e)
     const char *what = numerr == e_STACK? "PARI": "thread";
     const char *var = numerr == e_STACK? "parisizemax": "threadsizemax";
     size_t s = numerr == e_STACK? pari_mainstack->vsize: GP_DATA->threadsizemax;
-    char hint[512];
+    char hint[80];
     char *buf = (char *) pari_malloc(512*sizeof(char));
     if (s)
-      snprintf(hint,512,"you can increase '%s' using default()", var);
+      snprintf(hint,sizeof(hint),"you can increase '%s' using default()", var);
     else
     {
       s = (numerr != e_STACK || !GP_DATA->threadsize)? pari_mainstack->rsize
                                                      : GP_DATA->threadsize;
-      snprintf(hint,512,"set '%s' to a nonzero value in your GPRC", var);
+      snprintf(hint,sizeof(hint),"set '%s' to a nonzero value in your GPRC", var);
     }
     snprintf(buf, 512, "the %s stack overflows !\n"
                  "  current stack size: %llu (%.3f Mbytes)\n  [hint] %s\n",
