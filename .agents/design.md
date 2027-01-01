@@ -325,10 +325,17 @@ This is where the bugs will be. Each rule needs a test.
   one R call made while PARI frames are live; `R_ToplevelExec()` contains
   its jump. Nested calls into PARI are refused and unclones are queued
   while it runs. It was chosen because only R's own check covers Rterm,
-  Rgui and RStudio. It was simulated on a Mac, not yet run on Windows.
+  Rgui and RStudio.
   Loops that never reach the check get it by patch (§6). GP's `iferr()`
   must not swallow an interrupt. On every platform a long
   `factor()` must stop within a second of Ctrl-C.
+  Decided 2027-01-02: an interrupt is not a PARI error. The bridge jumps straight
+  to its own catch block, which `iferr()` cannot do anything about. R's handler
+  is then put back and R is given the interrupt, so it does what it does in R code:
+  on Unix by raising the signal again, on Windows by signalling the condition that
+  the check caught. Where R does not take it, because interrupts are suspended or a
+  handler resumes, the call fails with `zupari_interrupt_error`. Where the process
+  ignores `SIGINT`, so does PARI. The Windows way also compiles on Unix, for tests.
 - **Shell access.** Leaving `install()`, `extern()` and `system()` out of
   the R API does not remove them: a GP string can call them, and
   `extern("echo reachable")` ran. `zupari` sets `default(secure, 1)` at
@@ -358,7 +365,12 @@ This is where the bugs will be. Each rule needs a test.
   another session, and it follows corrupt addresses. A later version can add
   `zupari`'s own checksummed format, computed when R serialises the handle.
 - **Unloading.** `pari_close()` runs in `.onUnload`. Live handles become
-  inert and raise a classed error on use.
+  inert and raise a classed error on use. Decided 2027-01-02: each handle records
+  the start of PARI it belongs to, and is refused after another. Its finalizer hangs
+  on a weak reference, so that those still to come can be run before the library's
+  code goes. R keeps the S3 methods of an unloaded package and empties its
+  namespace, so `.onUnload` replaces them by one that raises
+  `zupari_unloaded_error`; loading the package again brings them back.
 
 ## 6. Vendoring and build
 

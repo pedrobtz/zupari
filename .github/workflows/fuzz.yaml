@@ -18,7 +18,7 @@ jobs:
       # PARI and the bridge, built with the same sanitizers.
       sources: ""
       pre-build: tools/fuzz/build.sh
-      link-flags: $FUZZ_OUT/libzupari.a -lm
+      link-flags: $FUZZ_OUT/libzupari.a -lm -lpthread
       cflags: >-
         -g -O1 -fno-omit-frame-pointer
         -Isrc/vendor/pari/generated -Isrc/vendor/pari/src/headers

@@ -397,6 +397,17 @@ them.
 - The handle's row in `.agents/assurance.md` has its sequence, fork, unwind
   and owner cells filled.
 
+**Deviations.**
+
+- 2027-01-02: the one-second limit is on the median of three to five interrupts in a
+  process, and a single one may take ten. A busy runner holds up one of them; a loop
+  that does not look for an interrupt holds up all.
+- 2027-01-02: after an unload the exported functions are gone with the namespace, so
+  only the methods raise `zupari_unloaded_error`. A copy of a function that someone
+  kept fails with an error of R's own.
+- 2027-01-02: 0012 was amended. GCC warned about writing to a file that is always
+  `NULL`, which failed the Ubuntu job of `platforms.yaml` after Stage 4.
+
 **Design.** [§5](design.md#5-embedding-pari-in-r).
 
 ## Stage 6 — Assurance

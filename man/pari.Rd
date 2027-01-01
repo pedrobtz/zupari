@@ -29,10 +29,26 @@ variable or a function that one expression defines is there for the next.
 The text may have several lines. Statements are separated by a semicolon or
 a new line, and the value is the last one's. What the expression prints
 appears in R once it has ended.
-
-A handle does not survive the session: it is lost by \code{\link[=saveRDS]{saveRDS()}} or in a
-saved workspace. Convert it with \code{\link[=as.character]{as.character()}} first.
 }
+\section{Interrupting}{
+Ctrl-C, or the stop button, stops a computation within about a second, and is
+an ordinary interrupt in R: \code{\link[=tryCatch]{tryCatch()}} can catch it as \code{interrupt}. GP's own
+\code{iferr()} cannot. The result is lost, and PARI works normally afterwards. A
+handler that asks R to resume gets an error of class
+\code{zupari_interrupt_error}, because PARI cannot go on.
+}
+
+\section{How long a handle lives}{
+A handle does not survive the session: it is lost by \code{\link[=saveRDS]{saveRDS()}} or in a
+saved workspace, and by unloading the package. Using one raises an error of class
+\code{zupari_handle_error}, or \code{zupari_unloaded_error} while the package is not
+loaded. Convert it with \code{\link[=as.character]{as.character()}} first.
+
+A forked process, as of \code{parallel::mclapply()}, can use the handles of its
+parent and compute with them. It must convert what it returns, because its own
+handles mean nothing to the parent.
+}
+
 \section{What GP code cannot do}{
 The expression can compute, and nothing else. It cannot read or write files,
 run programs, load code, or read environment variables. Trying is an error.

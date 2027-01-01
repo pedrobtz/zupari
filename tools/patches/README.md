@@ -17,10 +17,10 @@ each finding. A patch states its reason and its test at the top of its file;
 | `getenv`, the Windows registry | `getenv()` in GP, and start-up | 0004; selftest "blocked: getenv". `GPHELP` and `GPDATADIR` are fixed texts in `paricfg.h` |
 | `alarm` | `alarm()` in GP, which kills a process without a handler | 0004; selftest "blocked: alarm" |
 | `signal`, `sigaction` | `pari_init()` and `pari_close()` replace R's handlers | not called that way: `bridge.c` uses `pari_init_opts()` and `pari_close_opts()`; selftest "the host's signal handlers" |
-| `raise` | a blocked interrupt is raised again when the block ends | wanted; Stage 5 tests it with R's handler |
-| `setjmp`, `longjmp` | `iferr()` and its relatives; everything else goes to `cb_pari_err_recover` | `bridge.c`; selftest, errors and recovery. `iferr()` and interrupts: Stage 5 |
-| a jump over a cleanup | a failed `realloc` left interrupts blocked for good | 0006; selftest |
-| loops that cannot be interrupted | Unix handlers interrupt any loop outside a blocked section; Windows checks a flag in `new_chunk()` | Stage 5 |
+| `raise` | a blocked interrupt is raised again when the block ends | wanted: the bridge's handler is the one in place; selftest "interrupt: at any moment" |
+| `setjmp`, `longjmp` | `iferr()` and its relatives; everything else goes to `cb_pari_err_recover` | `bridge.c`; selftest, errors and recovery. An interrupt jumps past `iferr()` to the bridge; selftest "interrupt", `test-interrupt.R` |
+| a jump over a cleanup | a failed `realloc` left interrupts blocked for good, and so did any error in a blocked section that `iferr()` caught | 0006, 0022; selftest |
+| loops that cannot be interrupted | Unix handlers interrupt any loop outside a blocked section; Windows checks a flag in `new_chunk()`, which some loops do not reach for minutes | 0021; selftest "interrupt", also compiled to look for interrupts on Unix; `test-interrupt.R` |
 | unchecked `malloc` | none: every one is checked or goes through `pari_malloc()`. Two `strdup()` in `mingw.c` give the data directory, where `NULL` means none | nothing to do |
 | out-of-memory | `pari_malloc()` raises `e_MEM`, caught like any error. Before PARI has its stack, raising it wrote to address 0 | 0016; `alloc-failure.yaml` fails each allocation in turn |
 | memory leaked by an error | input buffers, a hint in the message of a stack overflow, and a list PARI kept when it closed. Other `malloc`ed scratch is not proved free. Live blocks are held by a pointer to their middle, which valgrind calls "possibly lost" | 0011; selftest "errors leave no buffer behind", LeakSanitizer. `tools/ci/valgrind.supp` names the two blocks made at start-up. `alloc-failure.yaml`, and valgrind over the R suite |
@@ -36,7 +36,7 @@ each finding. A patch states its reason and its test at the top of its file;
 | `__DATE__` | in the version text | 0005; `check-symbols.sh` |
 | clock, time zone, `getrusage` | timers, `strftime()` and the seed of nothing: PARI's random numbers start from a constant | harmless |
 | `rand` and relatives | none: PARI has its own generator | `check-symbols.sh` |
-| static state | one interpreter per process: the stack, variables, primes, defaults, random state. Shared by everything in the R session | by design; `fork()` and unloading are Stage 5's |
+| static state | one interpreter per process: the stack, variables, primes, defaults, random state. Shared by everything in the R session | by design. A forked child has a copy, `test-fork.R`. `zp_stop()` frees it all, `test-unload.R` |
 <!-- markdownlint-enable MD013 -->
 
 Not patched, and not a danger: messages that name a feature that is compiled

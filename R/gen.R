@@ -12,7 +12,7 @@
 #' @param ... Not used, except by `print()`, which passes it to `format()`.
 #' @return `as.character()` and `format()` return one string. `print()` returns
 #'   `x`, invisibly. All raise an error of class `zupari_handle_error` for a
-#'   handle from another session.
+#'   handle from another session, or from before the package was unloaded.
 #' @name zupari_gen
 #' @examples
 #' x <- pari("100!")

@@ -23,7 +23,7 @@
 \value{
 \code{as.character()} and \code{format()} return one string. \code{print()} returns
 \code{x}, invisibly. All raise an error of class \code{zupari_handle_error} for a
-handle from another session.
+handle from another session, or from before the package was unloaded.
 }
 \description{
 \code{as.character()} gives a value in full, as PARI writes it. \code{format()} and
