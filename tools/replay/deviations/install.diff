@@ -13,7 +13,7 @@
 >   ***                 ^----------
 >   ***   not a function in function call
 > addii: user defined variable
-9,17c12,27
+9,16c12,27
 < 5
 < "t_CLOSURE"
 <   ***   not an ulong: GDL0,U,
@@ -22,7 +22,6 @@
 <   ***                 ^-----
 <   ***   not an ulong: GD-1,U,
 <   ***                   ^-----
-< Total time spent: 0
 ---
 >   ***   at top-level: install(addiu,"GD0,U,")
 >   ***                 ^-----------------------

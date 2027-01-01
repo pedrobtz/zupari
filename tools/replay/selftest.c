@@ -195,6 +195,10 @@ main(void)
   check(raises("1/0", "e_INV") && strstr(zp_error_message(), "impossible inverse"),
         "error name and message");
   check(raises("1+", "e_SYNTAX"), "syntax error");
+  check(raises("0x+1", "e_SYNTAX") && raises("0b", "e_SYNTAX") && gives("0xfF+0b11", "258"),
+        "numbers without digits");
+  check(raises("\"a\\", "e_SYNTAX") && raises("[1,\"a\\)", "e_SYNTAX"),
+        "a string that does not end");
   check(raises("error(\"mine\")", "e_USER"), "user error");
   for (i = 0; i < 2000 && good; i++) good = raises("[1,2]^-1/0", "e_TYPE");
   check(good && gives("1+1", "2"), "2000 errors in a row");
@@ -285,6 +289,10 @@ main(void)
       && zp_start(4000000, 64000000) == ZP_OK && gives("bnfinit(x^2+23).no", "3");
   }
   check(good, "stop and start again");
+  zp_stop();
+  check(zp_start(600000, 0) == ZP_OK && gives("2^100+1", "1267650600228229401496703205377"),
+        "start with a small stack");
+  zp_stop(); zp_start(4000000, 64000000);
   /* options */
   o = zp_get_options();
   check(o.stack == 4000000 && o.stack_max >= 64000000 && o.stack_max < 64100000

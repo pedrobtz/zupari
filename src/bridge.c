@@ -132,8 +132,9 @@ zp_start(size_t stack, size_t stack_max)
   { stack = defaults.stack; stack_max = defaults.stack_max; }
   if (sigsetjmp(env, 0)) return ZP_NO_MEMORY;
   /* Neither INIT_SIGm nor INIT_JMPm: signals and recovery are not PARI's. */
-  pari_init_opts(stack, 0, INIT_DFTm);
-  if (stack_max) paristack_setsize(stack, stack_max);
+  /* A start needs more than the smallest stack allowed: a table of primes. */
+  pari_init_opts(stack < defaults.stack ? defaults.stack : stack, 0, INIT_DFTm);
+  if (stack_max || stack < defaults.stack) paristack_setsize(stack, stack_max);
   cb_pari_err_handle = on_error;
   GP_DATA->breakloop = 0;
   GP_DATA->secure = 1;

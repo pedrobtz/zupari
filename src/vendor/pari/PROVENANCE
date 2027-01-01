@@ -176,3 +176,34 @@ Patches, in the order applied:
   Test: selftest "stack grows up to its limit" and "memory of the largest stack",
   on Windows.
 
+
+0015-numbers-without-digits.patch
+  A number that starts with 0x or 0b needs a digit.
+
+  Without one, the reader made an integer of no words and normalised it, which
+  read past its end until it met memory that is not zero: "0x+1" ended the
+  process or gave a number made of what was there.
+
+  Found by the fuzz harness. Test: selftest "numbers without digits".
+
+
+0016-memory-at-start.patch
+  Survive a failed malloc() while PARI starts.
+
+  An error is a PARI value, and a value needs PARI's stack. The first 29
+  allocations of a start come before the stack exists: when one failed, making
+  the error wrote to address 0. The host's recovery function is now called
+  without a value, as pari_init_opts() can have set none up, and the block that
+  describes the stack is checked. Closing PARI forgets that block.
+
+  Test: tools/alloc-exercise.R, run by the alloc-failure workflow.
+
+
+0017-strings-without-end.patch
+  Stop at the end of a string that has none.
+
+  A backslash as the last or the last but one character of a string without its
+  closing quote made the lexer step over the end of the text and read on.
+
+  Found by the fuzz harness. Test: selftest "a string that does not end".
+

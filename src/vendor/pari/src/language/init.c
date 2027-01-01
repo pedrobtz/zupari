@@ -1297,7 +1297,8 @@ pari_init_opts(size_t parisize, ulong maxprime, ulong init_opts)
     pari_init_paths();
   }
 
-  pari_mainstack = (struct pari_mainstack *) malloc(sizeof(*pari_mainstack));
+  pari_mainstack = (struct pari_mainstack *) calloc(1, sizeof(*pari_mainstack));
+  if (!pari_mainstack) pari_err(e_MEM);
   paristack_alloc(parisize, 0);
   init_universal_constants();
   pari_PRIMES = NULL;
@@ -1356,7 +1357,7 @@ pari_close_opts(ulong init_opts)
   free(current_logfile);
   free(current_psfile);
   pari_mainstack_free(pari_mainstack);
-  free((void*)pari_mainstack);
+  free((void*)pari_mainstack); pari_mainstack = NULL;
   pari_stack_delete(&s_MODULES);
   if (pari_datadir) free(pari_datadir);
   if (init_opts&INIT_DFTm)
@@ -1902,6 +1903,9 @@ pari_err(int numerr, ...)
 {
   va_list ap;
   GEN E;
+
+  if (!pari_mainstack || !pari_mainstack->top) /* nowhere to make the error */
+    cb_pari_err_recover(numerr);
 
   va_start(ap,numerr);
 
