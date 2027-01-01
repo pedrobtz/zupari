@@ -4,6 +4,7 @@
  * stderr and ends with the number of failures. */
 #include "../../src/bridge.h"
 
+#include <float.h>
 #include <signal.h>
 
 #ifdef _WIN32
@@ -71,6 +72,41 @@ exists(const char *path)
   FILE *f = fopen(path, "r");
   if (f) fclose(f);
   return f != NULL;
+}
+
+/* x op y, for whole doubles, as text. */
+static int
+operates(const char *op, double x, double y, const char *want)
+{
+  zp_arg a[2];
+  void *value;
+  const char *text = "";
+  int i, answer, good;
+  double v[2];
+  v[0] = x; v[1] = y;
+  for (i = 0; i < 2; i++)
+  {
+    a[i].kind = ZP_DOUBLES; a[i].digits = 0;
+    a[i].shape.form = ZP_SCALAR;
+    a[i].shape.n = a[i].shape.rows = a[i].shape.cols = 1;
+    a[i].of.doubles = v + i;
+  }
+  if (zp_operate(op, a, 2, &value, &answer) != ZP_OK) return 0;
+  if (!value) return !strcmp(want, answer ? "true" : "false");
+  good = zp_text(value, &text) == ZP_OK && !strcmp(text, want);
+  zp_free(value);
+  return good;
+}
+
+/* Every entry of code as a double, or how it failed and where. */
+static zp_status
+numbers(const char *code, double *out, size_t *at)
+{
+  void *value;
+  zp_status status = zp_eval(code, &value);
+  if (status == ZP_OK) status = zp_numbers(value, out, NULL, at);
+  zp_free(value);
+  return status;
 }
 
 static zp_status nested_status;
@@ -168,6 +204,8 @@ main(void)
   zp_options o;
   const char *text;
   int i, yes = 0, good = 1;
+  double x[4];
+  size_t at;
   long left = 1;
   long size;
   FILE *f;
@@ -257,6 +295,20 @@ main(void)
         "secure is on and stays on");
 
   check(handles(), "handles freed in any order");
+
+  /* numbers in and out, exactly */
+  check(operates("+", 9007199254740992., 1, "9007199254740993")
+        && operates("-", -0., 1e22, "-10000000000000000000000")
+        && operates("/", 6, -4, "-3/2") && operates("%", -7, 3, "2")
+        && operates("<", 1, 2, "true") && operates("==", 1, 2, "false"),
+        "operators on doubles");
+  check(numbers("[2^53-1,-1/2;2^-1074,2^1024-2^971]", x, &at) == ZP_OK
+        && x[0] == 9007199254740991. && x[1] == ldexp(1, -1074) && x[2] == -0.5
+        && x[3] == DBL_MAX, "exact doubles, by columns");
+  check(numbers("[1,2^53+1]", x, &at) == ZP_INEXACT && at == 1
+        && numbers("2^-1075", x, &at) == ZP_INEXACT
+        && numbers("[1.,2,Mod(1,2)]", x, &at) == ZP_NOT_NUMBER && at == 2
+        && gives("1+1", "2"), "numbers that are not doubles");
 
   /* streams: PARI prints, and nothing reaches the process's stdout */
   check(gives("print(\"leak\");printf(\"%d\",1);warning(\"leak\");1", "1"),

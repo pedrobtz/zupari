@@ -17,8 +17,43 @@ typedef enum {
   ZP_RESIZED,     /* PARI's stack was resized, which abandons the evaluation */
   ZP_BUSY,        /* called while another entry is running */
   ZP_NOT_STARTED,
-  ZP_NO_MEMORY
+  ZP_NO_MEMORY,
+  ZP_NO_VALUE,    /* source text given as a value has none, like a loop */
+  ZP_INEXACT,     /* the number is not one of the type asked for */
+  ZP_NOT_NUMBER   /* nor is it a number that could be */
 } zp_status;
+
+typedef enum { ZP_SCALAR, ZP_VECTOR, ZP_MATRIX } zp_form;
+
+/* `n` is the number of entries. Those of a matrix are in columns. */
+typedef struct {
+  zp_form form;
+  size_t n, rows, cols;
+} zp_shape;
+
+typedef enum {
+  ZP_INTEGERS,
+  ZP_DOUBLES,  /* finite, and whole unless `digits` is set */
+  ZP_DECIMALS, /* text such as "-1.5e3", with `digits` set */
+  ZP_SOURCE,   /* GP source text, evaluated in order */
+  ZP_LIST,     /* always a vector */
+  ZP_HANDLE    /* always a scalar */
+} zp_kind;
+
+/* A value of the caller's, to be made in PARI: a number, a row vector or a
+ * matrix. The caller keeps what it points to. */
+typedef struct zp_arg {
+  zp_kind kind;
+  zp_shape shape;
+  int digits; /* 0: exact integers; else real numbers of so many digits */
+  union {
+    const int *integers;
+    const double *doubles;
+    const char *const *strings;
+    const struct zp_arg *items;
+    void *handle;
+  } of;
+} zp_arg;
 
 typedef struct {
   size_t stack;     /* bytes of PARI's stack at the start of an entry */
@@ -57,6 +92,28 @@ zp_status zp_run(void (*body)(void *), void *data);
  * the caller owns and gives to zp_free(). NULL after an error, and for source
  * text that has no value. */
 zp_status zp_eval(const char *code, void **value);
+
+/* Make a handle for x. */
+zp_status zp_value(const zp_arg *x, void **value);
+
+/* Apply a GP operator or function to n values, 1 or 2 of them: + - * / ^ % and
+ * \ (GP's names), abs, floor, ceil, truncate, sign. *value becomes a handle.
+ * A comparison, == != < <= > >=, sets *answer to 0 or 1 and *value to NULL. */
+zp_status zp_operate(const char *op, const zp_arg *x, int n, void **value,
+                     int *answer);
+
+/* The shape of a handle's value. A list of GP is a vector here, and what is
+ * neither vector nor matrix is a scalar. Not an entry: it runs no PARI code. */
+zp_shape zp_shape_of(void *value);
+
+/* Make a handle for each entry of a vector, each column of a matrix, or the
+ * scalar itself, into items[0..n-1]. After an error they are all NULL. */
+zp_status zp_elements(void *value, void **items, size_t n);
+
+/* The entries as numbers, each exactly equal to PARI's, into `doubles` or into
+ * `integers`, whichever is not NULL. They have room for zp_shape_of(value).n.
+ * ZP_INEXACT and ZP_NOT_NUMBER say which entry it was in *at, from 0. */
+zp_status zp_numbers(void *value, double *doubles, int *integers, size_t *at);
 
 /* The value as GP source text, in full. */
 zp_status zp_text(void *value, const char **text);
