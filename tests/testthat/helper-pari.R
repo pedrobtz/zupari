@@ -10,3 +10,12 @@ local_pari_options <- function(..., frame = parent.frame()) {
     envir = frame
   )
 }
+
+# What the code prints, and what it writes to the error stream.
+capture_all <- function(code) {
+  err <- utils::capture.output(
+    out <- utils::capture.output(code),
+    type = "message"
+  )
+  list(out = out, err = err)
+}

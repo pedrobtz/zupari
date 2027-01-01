@@ -1,11 +1,3 @@
-capture_all <- function(code) {
-  err <- utils::capture.output(
-    out <- utils::capture.output(code),
-    type = "message"
-  )
-  list(out = out, err = err)
-}
-
 test_that("what GP prints goes through R, in order", {
   got <- capture_all(pari("print(\"one\"); print1(2); print([3, 4])"))
   expect_identical(got$out, c("one", "2[3, 4]"))
