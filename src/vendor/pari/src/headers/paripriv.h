@@ -369,6 +369,7 @@ Buffer *filtered_buffer(filtre_t *F);
 void kill_buffers_upto_including(Buffer *B);
 void pop_buffer(void);
 void push_buffer(Buffer *b);
+FILE *pari_host_fopen(const char *s, const char *mode);
 long pari_buffers_count(void);
 void pari_buffers_release(long n);
 void kill_buffers_upto(Buffer *B);

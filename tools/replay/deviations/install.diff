@@ -7,13 +7,13 @@
 ---
 >   ***   at top-level: install(addii,GG)
 >   ***                 ^-----------------
->   *** install: sorry, 'install' not available on this system.
+>   *** install: not allowed: [secure mode]: about to install 'addii'.
 > "t_POL"
 >   ***   at top-level: addii(1,2)
 >   ***                 ^----------
 >   ***   not a function in function call
 > addii: user defined variable
-9,16c12,27
+9,17c12,27
 < 5
 < "t_CLOSURE"
 <   ***   not an ulong: GDL0,U,
@@ -22,20 +22,21 @@
 <   ***                 ^-----
 <   ***   not an ulong: GD-1,U,
 <   ***                   ^-----
+< Total time spent: 0
 ---
 >   ***   at top-level: install(addiu,"GD0,U,")
 >   ***                 ^-----------------------
->   *** install: sorry, 'install' not available on this system.
+>   *** install: not allowed: [secure mode]: about to install 'addiu'.
 >   ***   at top-level: addiu(2,3)
 >   ***                 ^----------
 >   ***   not a function in function call
 > "t_POL"
 >   ***   at top-level: install(addiu,"GDL0,U,")
 >   ***                 ^------------------------
->   *** install: sorry, 'install' not available on this system.
+>   *** install: not allowed: [secure mode]: about to install 'addiu'.
 >   ***   at top-level: install(addiu,"GDL0,L,")
 >   ***                 ^------------------------
->   *** install: sorry, 'install' not available on this system.
+>   *** install: not allowed: [secure mode]: about to install 'addiu'.
 >   ***   at top-level: install(addiu,"GD-1,U,")
 >   ***                 ^------------------------
->   *** install: sorry, 'install' not available on this system.
+>   *** install: not allowed: [secure mode]: about to install 'addiu'.

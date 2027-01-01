@@ -27,7 +27,7 @@ getenv, alarm or fork).
  }
 --- a/src/language/es.c
 +++ b/src/language/es.c
-@@ -3363,9 +3363,11 @@ static THREAD long gp_file_serial;
+@@ -3368,9 +3368,11 @@ static THREAD long gp_file_serial;
  #  ifdef __EMX__
  #    include <process.h>
  #  endif
@@ -41,7 +41,7 @@ getenv, alarm or fork).
  #  define HAVE_PIPES
  #endif
  #ifndef O_RDONLY
-@@ -3628,6 +3630,7 @@ pari_close_files(void)
+@@ -3633,6 +3635,7 @@ pari_close_files(void)
    pari_infile = NULL;
  }
  
@@ -49,7 +49,7 @@ getenv, alarm or fork).
  static int
  ok_pipe(FILE *f)
  {
-@@ -3643,6 +3646,7 @@ ok_pipe(FILE *f)
+@@ -3648,6 +3651,7 @@ ok_pipe(FILE *f)
    } pari_ENDCATCH;
    return 1;
  }
@@ -57,7 +57,7 @@ getenv, alarm or fork).
  
  pariFILE *
  try_pipe(const char *cmd, int fl)
-@@ -3695,6 +3699,9 @@ os_getenv(const char *s)
+@@ -3700,6 +3704,9 @@ gp_getenv(const char *s)
  GEN
  gp_getenv(const char *s)
  {
@@ -67,7 +67,7 @@ getenv, alarm or fork).
    char *t = os_getenv(s);
    return t?strtoGENstr(t):gen_0;
  }
-@@ -5091,7 +5098,7 @@ gp_fileextern(const char *s, const char *mode)
+@@ -5096,7 +5103,7 @@ gp_fileextern(const char *s, const char *mode)
    case 'r':
  #ifndef HAVE_PIPES
    pari_err(e_ARCH,"pipes");
@@ -76,7 +76,7 @@ getenv, alarm or fork).
  #else
      f = popen(s, "r");
  #endif
-@@ -5100,7 +5107,7 @@ gp_fileextern(const char *s, const char *mode)
+@@ -5105,7 +5112,7 @@ gp_fileextern(const char *s, const char *mode)
    case 'w':
  #ifndef HAVE_PIPES
    pari_err(e_ARCH,"pipes");
@@ -85,7 +85,7 @@ getenv, alarm or fork).
  #else
      f = popen(s, "w");
  #endif
-@@ -5117,9 +5124,11 @@ gp_fileclose(long n)
+@@ -5122,9 +5129,11 @@ gp_fileclose(long n)
  {
    check_gp_file("fileclose", n);
    if (DEBUGLEVEL) err_printf("fileclose(%ld)\n",n);
@@ -97,7 +97,7 @@ getenv, alarm or fork).
      fclose(gp_file[n].fp);
    pari_free((void*)gp_file[n].name);
    gp_file[n].name = NULL;
-@@ -5279,7 +5288,7 @@ install0(const char *name, const char *lib)
+@@ -5284,7 +5293,7 @@ install0(const char *name, const char *lib)
    return dlsym(handle, name);
  }
  #else
@@ -106,7 +106,7 @@ getenv, alarm or fork).
  static HMODULE
  try_LoadLibrary(const char *s)
  { void *h = LoadLibrary(s); pari_free((void*)s); return h; }
-@@ -5326,7 +5335,7 @@ install0(const char *name, const char *lib)
+@@ -5331,7 +5340,7 @@ install0(const char *name, const char *lib)
  #  else
  static void *
  install0(const char *name, const char *lib)
@@ -169,7 +169,7 @@ getenv, alarm or fork).
  
 --- a/src/systems/mingw/mingw.h
 +++ b/src/systems/mingw/mingw.h
-@@ -18,7 +18,6 @@ void win32_ansi_fputs(const char* s, void* f);
+@@ -18,7 +18,6 @@ void win32_set_codepage(void);
  int win32_terminal_width(void);
  int win32_terminal_height(void);
  void win32_set_codepage(void);

@@ -156,6 +156,7 @@ extern void (*cb_pari_display_hist)(long n);
 extern void (*cb_pari_ask_confirm)(const char *);
 extern void (*cb_pari_init_histfile)(void);
 extern int  (*cb_pari_whatnow)(PariOUT *out, const char *, int);
+extern void (*cb_pari_output)(int err, const char *s, size_t n);
 extern void (*cb_pari_quit)(long);
 extern void (*cb_pari_sigint)(void);
 extern int (*cb_pari_handle_exception)(long);

@@ -93,7 +93,7 @@ static void
 _psdraw_scale(PARI_plot *T, GEN w, GEN x, GEN y)
 {
   pari_sp av = avma;
-  FILE *F = fopen(current_psfile, "a");
+  FILE *F = pari_host_fopen(current_psfile, "a");
   if (!F) pari_err_FILE("postscript file",current_psfile);
   fputs(rect2ps(w,x,y,T), F);
   fclose(F); set_avma(av);
@@ -2313,7 +2313,7 @@ void
 pari_plot_by_file(const char *env, const char *suf, const char *img)
 {
   const char *cmd, *s = pari_unique_filename_suffix("plotfile", suf);
-  FILE *f = fopen(s, "w");
+  FILE *f = pari_host_fopen(s, "w");
   pari_timer ti;
   if (!f) pari_err_FILE("image file", s);
   fputs(img, f); (void)fclose(f);

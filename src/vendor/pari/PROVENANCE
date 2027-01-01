@@ -17,7 +17,8 @@ Patches, in the order applied:
 
   They belong to R: text written to them bypasses R's console, and reading
   stdin would take the input of the R session. pari_infile, pari_outfile and
-  pari_errfile start as NULL; the host sets them, or its own PariOUT. With no
+  pari_errfile start as NULL. Until the host sets them, output goes to a new
+  callback, cb_pari_output, or nowhere if that is NULL too. With no
   input, input() and a prompt raise an error instead of waiting.
 
   Test: tools/ci/check-symbols.sh (no stdout, stderr or puts in the objects);
@@ -82,16 +83,6 @@ Patches, in the order applied:
   Test: selftest "a failed realloc leaves interrupts unblocked".
 
 
-0007-windows-file-exists.patch
-  Compare GetFileAttributesA() with INVALID_FILE_ATTRIBUTES.
-
-  Its result is 32 bits wide. ~0UL is 64 bits wide once the constants are widened
-  for Windows x64, so the comparison was always true: every file "existed", and
-  no name could be found for a temporary one.
-
-  Test: selftest "name of a temporary file", on Windows.
-
-
 0008-fft-read-past-the-end.patch
   Test the length before reading the word.
 
@@ -137,4 +128,51 @@ Patches, in the order applied:
   on Linux.
   Two smaller leaks go with it: the text of a stack overflow's hint, and the
   stack of buffers itself when PARI closes.
+
+
+0012-no-files.patch
+  Open, create, list and remove no file, and ask no one for a home directory.
+
+  GP text could read any file the user can (read, readvec, readstr, fileopen),
+  write or append to one (write, write1, writetex, writebin, fileopen, the log
+  file, psdraw), leave temporary files behind, and turn ~ into the path of a home
+  directory. PARI_NO_FILES is new and compiles all of it out: every fopen() goes
+  through pari_host_fopen(), which raises e_ARCH, as the features that patch 0004
+  removes do. A file of an optional data package is reported as not installed,
+  as before. HAS_STAT is undefined in paricfg.h, so that no name is looked up.
+
+  Two messages of "secure" change, because no one can be asked for confirmation
+  here. Its texts are on PARI's stack, so that the error does not leak them.
+
+  Test: selftest "files"; test-secure.R; tools/ci/check-symbols.sh (no fopen,
+  open, stat, unlink, mkdir or getpwnam).
+
+
+0013-deep-values.patch
+  Refuse a value that is nested too deeply for the C stack.
+
+  PARI checks the C stack when it compiles and when it evaluates a closure, but
+  the functions that recurse over the components of a value did not. A value can
+  be nested more deeply than any expression: substituting it into itself doubles
+  the depth, and copying or printing it then ended the process. Copying,
+  comparing, simplifying and printing now check as well. What is copied to the
+  heap, which every stored value is, may use a quarter of the stack only, to
+  leave room for functions with larger frames.
+
+  pari_stackcheck_set() is new: the host says how much C stack is left. PARI knew
+  only the system's limit, not how much of it the caller had used.
+
+  Test: selftest "deep values" and "a small C stack"; test-stack.R.
+
+
+0014-windows-stack.patch
+  On Windows, commit the PARI stack as it grows.
+
+  Without mmap() PARI allocated the largest size the stack may reach at once, so
+  a large parisizemax took that much memory from the start. VirtualAlloc() can
+  reserve the addresses and commit memory later, as mmap() and mprotect() do on
+  Unix, and give it back after the computation.
+
+  Test: selftest "stack grows up to its limit" and "memory of the largest stack",
+  on Windows.
 

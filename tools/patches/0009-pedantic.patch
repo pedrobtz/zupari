@@ -9,7 +9,7 @@ Test: R CMD check, which fails on a WARNING, in R-CMD-check.yaml.
 
 --- a/src/basemath/ZV.c
 +++ b/src/basemath/ZV.c
-@@ -1023,7 +1023,7 @@ ZC_lincomb1_inplace_i(GEN X, GEN Y, GEN v, long n)
+@@ -1023,7 +1023,7 @@ ZC_lincomb1_inplace(GEN X, GEN Y, GEN v)
  void
  ZC_lincomb1_inplace(GEN X, GEN Y, GEN v)
  {
@@ -20,7 +20,7 @@ Test: R CMD check, which fails on a WARNING, in R-CMD-check.yaml.
  Flc_lincomb1_inplace(GEN X, GEN Y, ulong v, ulong q)
 --- a/src/basemath/base3.c
 +++ b/src/basemath/base3.c
-@@ -3023,7 +3023,7 @@ init_zlog_mod(zlog_S *S, GEN bid, GEN mod)
+@@ -3023,7 +3023,7 @@ init_zlog(zlog_S *S, GEN bid)
  void
  init_zlog(zlog_S *S, GEN bid)
  {
@@ -42,7 +42,7 @@ Test: R CMD check, which fails on a WARNING, in R-CMD-check.yaml.
  K6_pol(GEN P, GEN D)
 --- a/src/basemath/buch2.c
 +++ b/src/basemath/buch2.c
-@@ -1169,7 +1169,7 @@ getfu(GEN nf, GEN *ptA, GEN *ptU, long prec)
+@@ -1169,7 +1169,7 @@ static void
  }
  
  static void
@@ -51,7 +51,7 @@ Test: R CMD check, which fails on a WARNING, in R-CMD-check.yaml.
  
  /* bound for log2 |sigma(u)|, sigma complex embedding, u fundamental unit
   * attached to bnf_get_logfu */
-@@ -2795,9 +2795,9 @@ static void
+@@ -2795,9 +2795,9 @@ small_norm(RELCACHE_t *cache, FB_t *F, GEN nf, long Nr
  small_norm(RELCACHE_t *cache, FB_t *F, GEN nf, long Nrelid, long max_fact, long idex, long nbthr, FACT *fact, long j0, ulong mod_p)
  {
    if (nbthr==1)
@@ -63,7 +63,7 @@ Test: R CMD check, which fails on a WARNING, in R-CMD-check.yaml.
  }
  
  static GEN
-@@ -2906,9 +2906,9 @@ static void
+@@ -2906,9 +2906,9 @@ rnd_rel(RELCACHE_t *cache, FB_t *F, GEN nf, long max_f
  rnd_rel(RELCACHE_t *cache, FB_t *F, GEN nf, long max_fact, long nbthr, FACT *fact, ulong mod_p)
  {
    if (nbthr==1)
@@ -77,7 +77,7 @@ Test: R CMD check, which fails on a WARNING, in R-CMD-check.yaml.
  static GEN
 --- a/src/basemath/gen2.c
 +++ b/src/basemath/gen2.c
-@@ -159,7 +159,7 @@ gtolong(GEN x)
+@@ -159,7 +159,7 @@ static void
  /*                                                                 */
  /*******************************************************************/
  static void
@@ -88,7 +88,7 @@ Test: R CMD check, which fails on a WARNING, in R-CMD-check.yaml.
    switch(err_get_num(E))
 --- a/src/basemath/hgm.c
 +++ b/src/basemath/hgm.c
-@@ -1585,7 +1585,7 @@ ok_part(GEN v, GEN W)
+@@ -1585,7 +1585,7 @@ static GEN
    return 1;
  }
  static GEN
@@ -108,7 +108,7 @@ Test: R CMD check, which fails on a WARNING, in R-CMD-check.yaml.
  }
  
  static void
-@@ -1618,7 +1618,7 @@ ZC_lincomb1z_i(GEN X, GEN Y, GEN v, long n)
+@@ -1618,7 +1618,7 @@ ZC_lincomb1z(GEN X, GEN Y, GEN v)
  static void
  ZC_lincomb1z(GEN X, GEN Y, GEN v)
  {
@@ -139,7 +139,7 @@ Test: R CMD check, which fails on a WARNING, in R-CMD-check.yaml.
  /* n < 10; (void)gc_all supporting &NULL arguments. Maybe rename and export ? */
 --- a/src/basemath/mftrace.c
 +++ b/src/basemath/mftrace.c
-@@ -620,7 +620,7 @@ mfcharGL(GEN G, GEN L)
+@@ -620,7 +620,7 @@ static GEN
    return mkvec4(G, L, o, polcyclo(ord,vt));
  }
  static GEN
@@ -148,7 +148,7 @@ Test: R CMD check, which fails on a WARNING, in R-CMD-check.yaml.
  { return mfcharGL(znstar0(gen_1,1), cgetg(1,t_COL)); }
  /* convert a generic character into an 'mfchar' */
  static GEN
-@@ -1687,7 +1687,7 @@ mfcoef(GEN F, long n)
+@@ -1687,7 +1687,7 @@ static GEN
  }
  
  static GEN
@@ -159,7 +159,7 @@ Test: R CMD check, which fails on a WARNING, in R-CMD-check.yaml.
  static GEN
 --- a/src/basemath/modsym.c
 +++ b/src/basemath/modsym.c
-@@ -1403,11 +1403,11 @@ indices_backward(GEN W, GEN C)
+@@ -1403,11 +1403,11 @@ static GEN
  
  /*[0,-1;1,-1]*/
  static GEN
@@ -229,7 +229,7 @@ Test: R CMD check, which fails on a WARNING, in R-CMD-check.yaml.
  static GEN
 --- a/src/basemath/mpqs.c
 +++ b/src/basemath/mpqs.c
-@@ -1609,7 +1609,7 @@ mpqs_solve_linear_system(mpqs_handle_t *h, hashtable *frel)
+@@ -1609,7 +1609,7 @@ static void
  /**               MAIN ENTRY POINT AND DRIVER ROUTINE               **/
  /*********************************************************************/
  static void
@@ -240,7 +240,7 @@ Test: R CMD check, which fails on a WARNING, in R-CMD-check.yaml.
  static void
 --- a/src/basemath/nflist.c
 +++ b/src/basemath/nflist.c
-@@ -1681,13 +1681,13 @@ makeV4vec(GEN X, GEN Xinf, GEN field, long s)
+@@ -1681,13 +1681,13 @@ static GEN
  /*                                 D4                                 */
  /**********************************************************************/
  static GEN
@@ -257,7 +257,7 @@ Test: R CMD check, which fails on a WARNING, in R-CMD-check.yaml.
  
  static GEN
  getarchD4(long s)
-@@ -2488,7 +2488,7 @@ C5prim(GEN nf, GEN pr5, GEN z, GEN eps, GEN b)
+@@ -2488,7 +2488,7 @@ static GEN
  }
  
  static GEN
@@ -266,7 +266,7 @@ Test: R CMD check, which fails on a WARNING, in R-CMD-check.yaml.
  {
    GEN bnf = Buchall(polcyclo(5,1), nf_FORCE, MEDDEFAULTPREC), nf = bnf_get_nf(bnf);
    GEN aut = poltobasis(nf, pol_xn(2, 1));
-@@ -4262,21 +4262,21 @@ makeS46Mvec(GEN X, GEN Xinf, GEN field, long s)
+@@ -4262,21 +4262,21 @@ static GEN
  /*                                  A462                                */
  /************************************************************************/
  static GEN
@@ -336,7 +336,7 @@ Test: R CMD check, which fails on a WARNING, in R-CMD-check.yaml.
  nfsubfields_fa(GEN nf, long d, long fl)
 --- a/src/language/forprime.c
 +++ b/src/language/forprime.c
-@@ -1066,7 +1066,7 @@ forprimestep(GEN a, GEN b, GEN q, GEN code)
+@@ -1066,7 +1066,7 @@ void
    pop_lex(1); set_avma(av);
  }
  void
@@ -347,7 +347,7 @@ Test: R CMD check, which fails on a WARNING, in R-CMD-check.yaml.
  forcomposite_init(forcomposite_t *C, GEN a, GEN b)
 --- a/src/language/sumiter.c
 +++ b/src/language/sumiter.c
-@@ -454,9 +454,9 @@ _fordiv(GEN a, GEN code, GEN (*D)(GEN))
+@@ -454,9 +454,9 @@ void
    pop_lex(1); set_avma(av);
  }
  void
@@ -370,7 +370,7 @@ Test: R CMD check, which fails on a WARNING, in R-CMD-check.yaml.
  
  GEN
  algnewprec(GEN al, long prec)
-@@ -2915,10 +2915,10 @@ CC_to_HC(GEN w)
+@@ -2915,10 +2915,10 @@ static GEN
  }
  /* M_{k,n}(H) -> M_{2k,n}(C) */
  static GEN
@@ -383,7 +383,7 @@ Test: R CMD check, which fails on a WARNING, in R-CMD-check.yaml.
  /*  x^(-1)*y, NULL if no solution */
  static GEN
  H_divl_i(GEN x, GEN y)
-@@ -5014,7 +5014,7 @@ alg_quatramif(GEN nf, GEN Lpr, GEN hi, long var, long flag)
+@@ -5014,7 +5014,7 @@ static GEN
  
  /* return a structure representing the algebra of real numbers */
  static GEN
@@ -392,7 +392,7 @@ Test: R CMD check, which fails on a WARNING, in R-CMD-check.yaml.
  {
    pari_sp av = avma;
    GEN al;
-@@ -5030,7 +5030,7 @@ mk_R()
+@@ -5030,7 +5030,7 @@ static GEN
  }
  /* return a structure representing the algebra of complex numbers */
  static GEN
@@ -401,7 +401,7 @@ Test: R CMD check, which fails on a WARNING, in R-CMD-check.yaml.
  {
    pari_sp av = avma;
    GEN al, I;
-@@ -5050,7 +5050,7 @@ mk_C()
+@@ -5050,7 +5050,7 @@ static GEN
  }
  /* return a structure representing the Hamilton quaternion algebra */
  static GEN
@@ -423,7 +423,7 @@ Test: R CMD check, which fails on a WARNING, in R-CMD-check.yaml.
        pari_err_TYPE("forsubset", nk);
 --- a/src/mt/mt.c
 +++ b/src/mt/mt.c
-@@ -108,7 +108,7 @@ mt_queue_get(struct pari_mt *pt, long *workid, long *pending)
+@@ -108,7 +108,7 @@ mt_queue_start(struct pari_mt *pt, GEN worker)
  
  void
  mt_queue_start(struct pari_mt *pt, GEN worker)

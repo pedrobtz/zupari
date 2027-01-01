@@ -31,7 +31,7 @@ colours and error messages go through these calls, on Windows above all.
        }
 --- a/src/graph/plotport.c
 +++ b/src/graph/plotport.c
-@@ -1546,8 +1546,10 @@ plotrecthrawin(GEN fmt, PARI_plot *W, long ne, dblPointList *data, long flags)
+@@ -1546,8 +1546,10 @@ plotrecthrawin(GEN fmt, PARI_plot *W, long ne, dblPoin
      /* left/right/top/bottom margin */
      if (!(flags&PLOT_NOMINMAX))
      {
@@ -55,7 +55,7 @@ colours and error messages go through these calls, on Windows above all.
      if (strlen(buf) <= 9) break;
    }
    return buf;
-@@ -152,7 +152,7 @@ pariplot(void* E, GEN (*fun)(void *E, GEN x), GEN a, GEN b, GEN ysmlu,GEN ybigu,
+@@ -152,7 +152,7 @@ pariplot(void* E, GEN (*fun)(void *E, GEN x), GEN a, G
    pari_putc('\n');
    {
      char line[10 + 32 + 32 + ISCR - 9];
@@ -66,7 +66,7 @@ colours and error messages go through these calls, on Windows above all.
  }
 --- a/src/headers/parigen.h
 +++ b/src/headers/parigen.h
-@@ -14,6 +14,9 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA. */
+@@ -14,6 +14,9 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Bos
  
  /* This file defines the parameters of the GEN type               */
  
@@ -101,7 +101,7 @@ colours and error messages go through these calls, on Windows above all.
    dbgstart = code;
 --- a/src/language/default.c
 +++ b/src/language/default.c
-@@ -229,7 +229,7 @@ sd_toggle(const char *v, long flag, const char *s, int *ptn)
+@@ -229,7 +229,7 @@ sd_toggle(const char *v, long flag, const char *s, int
      if (n != !state)
      {
        char *t = stack_malloc(64 + strlen(s));
@@ -110,7 +110,7 @@ colours and error messages go through these calls, on Windows above all.
        pari_err(e_SYNTAX, t, v,v);
      }
      state = *ptn = n;
-@@ -255,8 +255,9 @@ sd_ulong_init(const char *v, const char *s, ulong *ptn, ulong Min, ulong Max,
+@@ -255,8 +255,9 @@ sd_ulong_init(const char *v, const char *s, ulong *ptn
      if (n > Max || n < Min)
      {
        char *buf = stack_malloc(strlen(s) + 2 * 20 + 40);
@@ -122,7 +122,7 @@ colours and error messages go through these calls, on Windows above all.
        pari_err(e_SYNTAX, buf, v,v);
      }
      *ptn = n;
-@@ -306,7 +307,7 @@ static void
+@@ -306,7 +307,7 @@ err_intarray(char *t, char *p, const char *s)
  err_intarray(char *t, char *p, const char *s)
  {
    char *b = stack_malloc(64 + strlen(s));
@@ -168,7 +168,7 @@ colours and error messages go through these calls, on Windows above all.
    if (flag == d_ACKNOWLEDGE)
 --- a/src/language/es.c
 +++ b/src/language/es.c
-@@ -813,7 +813,7 @@ real0tostr(long ex, char format, char exp_char, long wanted_dec)
+@@ -818,7 +818,7 @@ real0tostr(long ex, char format, char exp_char, long w
      *buf++ = '0';
      *buf++ = '.';
      *buf++ = exp_char;
@@ -177,7 +177,7 @@ colours and error messages go through these calls, on Windows above all.
    }
    return buf0;
  }
-@@ -924,7 +924,7 @@ absrtostr(GEN x, int sp, char FORMAT, long wanted_dec)
+@@ -929,7 +929,7 @@ absrtostr(GEN x, int sp, char FORMAT, long wanted_dec)
      wr_dec(buf, s, 1); buf += ls + 1;
      if (sp) *buf++ = ' ';
      *buf++ = exp_char;
@@ -186,7 +186,7 @@ colours and error messages go through these calls, on Windows above all.
    }
    else if (point > 0) /* f format, write integer_part.fractional_part */
    {
-@@ -1624,11 +1624,12 @@ term_get_color(char *s, long n)
+@@ -1629,11 +1629,12 @@ term_get_color(char *s, long n)
      decode_color(a,c);
      if (c[1]<8) c[1] += 30; else c[1] += 82;
      if (a & (1L<<12)) /* transparent background */
@@ -201,7 +201,7 @@ colours and error messages go through these calls, on Windows above all.
      }
    }
    return s;
-@@ -2027,7 +2028,7 @@ uordinal(ulong i)
+@@ -2032,7 +2033,7 @@ uordinal(ulong i)
      case 3: if (i%100!=13) k = 2;
              break;
    }
@@ -210,7 +210,7 @@ colours and error messages go through these calls, on Windows above all.
  }
  
  static char
-@@ -2044,7 +2045,11 @@ blancs(long nb) { while (nb-- > 0) pari_putc(' '); }
+@@ -2049,7 +2050,11 @@ str_addr(pari_str *S, ulong x)
  /* write an "address" */
  static void
  str_addr(pari_str *S, ulong x)
@@ -223,7 +223,7 @@ colours and error messages go through these calls, on Windows above all.
  static void
  dbg_addr(ulong x) { pari_printf("[&=%0*lx] ", BITS_IN_LONG/4, x); }
  /* write a "word" */
-@@ -2299,7 +2304,7 @@ get_var(long v, char *buf)
+@@ -2304,7 +2309,7 @@ get_var(long v, char *buf)
  {
    entree *ep = varentries[v];
    if (ep) return (char*)ep->name;
@@ -232,7 +232,7 @@ colours and error messages go through these calls, on Windows above all.
  }
  
  static void
-@@ -3816,7 +3821,7 @@ _path_expand(const char *s)
+@@ -3821,7 +3826,7 @@ _path_expand(const char *s)
    }
    if (!dir) return pari_strdup(s);
    ret = (char*)pari_malloc(strlen(dir) + strlen(t) + 1);
@@ -241,7 +241,7 @@ colours and error messages go through these calls, on Windows above all.
  }
  
  /* expand environment variables in str, return a malloc'ed buffer
-@@ -3909,7 +3914,7 @@ pari_get_infile(const char *name, FILE *file)
+@@ -3914,7 +3919,7 @@ pari_get_infile(const char *name, FILE *file)
    ))
    { /* compressed file (compress or gzip) */
      char *cmd = stack_malloc(strlen(ZCAT) + l + 4);
@@ -250,7 +250,7 @@ colours and error messages go through these calls, on Windows above all.
      fclose(file);
      return try_pipe(cmd, mf_IN);
    }
-@@ -3938,7 +3943,7 @@ pari_fopengz(const char *s)
+@@ -3943,7 +3948,7 @@ pari_fopengz(const char *s)
  #endif
    l = strlen(s);
    name = stack_malloc(l + 3 + 1);
@@ -259,7 +259,7 @@ colours and error messages go through these calls, on Windows above all.
    f = fopen(name, "r");
    pf = f ? pari_get_infile(name, f): NULL;
    set_avma(av); return pf;
-@@ -3968,7 +3973,7 @@ forpath_next(forpath_t *T)
+@@ -3973,7 +3978,7 @@ forpath_next(forpath_t *T)
    /* room for dir + '/' + s + '\0' */
    t = (char*)pari_malloc(strlen(dir) + T->ls + 2);
    if (!t) return NULL; /* can't happen but kills a warning */
@@ -268,7 +268,7 @@ colours and error messages go through these calls, on Windows above all.
    T->dir++; return t;
  }
  
-@@ -3986,7 +3991,7 @@ try_name(char *name)
+@@ -3991,7 +3996,7 @@ try_name(char *name)
    if (!file)
    { /* try appending ".gp" to name */
      s = stack_malloc(strlen(name)+4);
@@ -277,7 +277,7 @@ colours and error messages go through these calls, on Windows above all.
      file = try_open(s);
    }
    if (file)
-@@ -4363,8 +4368,8 @@ check_magic(const char *name, FILE *f)
+@@ -4368,8 +4373,8 @@ write_magic(FILE *f)
  static void
  write_magic(FILE *f)
  {
@@ -288,7 +288,7 @@ colours and error messages go through these calls, on Windows above all.
    wr_long(ENDIAN_CHECK, f);
    wr_long(BINARY_VERSION, f);
  }
-@@ -4944,9 +4949,10 @@ init_unique(const char *s, const char *suf)
+@@ -4949,9 +4954,10 @@ init_unique(const char *s, const char *suf)
    char *buf, salt[64];
    size_t lpre, lsalt, lsuf;
  #ifdef UNIX
@@ -301,7 +301,7 @@ colours and error messages go through these calls, on Windows above all.
  #endif
    lsuf = suf? strlen(suf): 0;
    lsalt = strlen(salt);
-@@ -4958,7 +4964,7 @@ init_unique(const char *s, const char *suf)
+@@ -4963,7 +4969,7 @@ init_unique(const char *s, const char *suf)
  #if defined(__EMX__) || defined(_WIN32)
    swap_slash(buf);
  #endif
@@ -310,7 +310,7 @@ colours and error messages go through these calls, on Windows above all.
    if (lsuf) strcat(buf, suf);
    if (DEBUGLEVEL) err_printf("I/O: prefix for unique file/dir = %s\n", buf);
    return buf;
-@@ -5036,7 +5042,7 @@ check_compress(const char *name)
+@@ -5041,7 +5047,7 @@ check_compress(const char *name)
    ))
    { /* compressed file (compress or gzip) */
      char *cmd = stack_malloc(strlen(ZCAT) + l + 4);
@@ -321,7 +321,7 @@ colours and error messages go through these calls, on Windows above all.
    return -1;
 --- a/src/language/eval.c
 +++ b/src/language/eval.c
-@@ -763,7 +763,8 @@ get_next_label(const char *s, int member, char **next_fun)
+@@ -763,7 +763,8 @@ get_next_label(const char *s, int member, char **next_
    /* e.g. (x->1/x)(0) instead of (x)->1/x */
    if (t[0] == '-' && t[1] == '>') return NULL;
    next_label = (char*)pari_malloc(t - s + 32);
@@ -359,7 +359,7 @@ colours and error messages go through these calls, on Windows above all.
  #  else
    s = NULL;
  #  endif
-@@ -745,35 +745,36 @@ what_cc(void)
+@@ -745,35 +745,36 @@ static char *
  }
  
  static char *
@@ -439,7 +439,7 @@ colours and error messages go through these calls, on Windows above all.
        f = gprc_chk(t); free(t);
      }
  #endif
-@@ -1325,7 +1326,7 @@ static void
+@@ -1325,7 +1326,7 @@ gp_alarm_fun(void) {
  gp_alarm_fun(void) {
    char buf[64];
    if (cb_pari_start_output) cb_pari_start_output();
@@ -550,7 +550,7 @@ colours and error messages go through these calls, on Windows above all.
  }
 --- a/src/language/init.c
 +++ b/src/language/init.c
-@@ -1485,7 +1485,8 @@ pari_warn(int numerr, ...)
+@@ -1486,7 +1486,8 @@ pari_warn(int numerr, ...)
        char buf[128];
        const char * stk = numerr == warnstackthread
                           || mt_is_thread() ? "thread": "PARI";
@@ -560,7 +560,7 @@ colours and error messages go through these calls, on Windows above all.
        out_puts(pariErr,buf);
        break;
      }
-@@ -1658,14 +1659,14 @@ type_dim(GEN x)
+@@ -1659,14 +1660,14 @@ type_dim(GEN x)
      case t_MAT:
      {
        long l = lg(x), r = (l == 1)? 1: lgcols(x);
@@ -578,7 +578,7 @@ colours and error messages go through these calls, on Windows above all.
        break;
      default:
        v = (char*)type_name(typ(x));
-@@ -1806,16 +1807,16 @@ pari_err2str(GEN e)
+@@ -1807,16 +1808,16 @@ pari_err2str(GEN e)
      char *hint = (char *) pari_malloc(512*sizeof(char));
      char *buf = (char *) pari_malloc(512*sizeof(char));
      if (s)

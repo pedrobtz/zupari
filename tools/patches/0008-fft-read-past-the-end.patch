@@ -9,7 +9,7 @@ Test: the replay of upstream's "ispower" under AddressSanitizer.
 
 --- a/src/kernel/none/mp.c
 +++ b/src/kernel/none/mp.c
-@@ -1515,7 +1515,7 @@ muliifft_spliti(GEN a, long na, long bs, long n, long mod)
+@@ -1515,7 +1515,7 @@ muliifft_spliti(GEN a, long na, long bs, long n, long 
      {
        long m = minss(bs, na), v=0;
        GEN zp, aa=ap-m+1;

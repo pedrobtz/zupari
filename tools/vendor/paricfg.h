@@ -7,11 +7,12 @@
  *   HAS_SYSTEM, HAS_DLOPEN   system(), install(): no shell, no foreign code
  *   HAS_ALARM                alarm(): SIGALRM belongs to R
  *   HAS_GETENV               the environment belongs to R
+ *   HAS_STAT                 no file name is looked up
  *   HAS_WAITPID, HAS_SETSID  pari_daemon() forks
  *   HAS_ISATTY, HAS_TIOCGWINSZ  PARI never sees a terminal
  *   HAS_SSE2, HAS_AVX, HAS_NEON  portable C only
  *   ZCAT, READLINE, GP_MIME_OPEN  programs of the host
- * PARI_NO_PIPES and PARI_NO_INSTALL do the same where upstream has no switch
+ * PARI_NO_PIPES, PARI_NO_INSTALL and PARI_NO_FILES do the same where upstream has no switch
  * (tools/patches/). */
 #ifndef __PARICFG_H__
 #define __PARICFG_H__
@@ -45,12 +46,12 @@
 #define HAS_EXP2
 #define HAS_LOG2
 #define HAS_RINT
-#define HAS_STAT
 #define HAS_STRFTIME
 #define HAS_VSNPRINTF
 #define STACK_CHECK
 #define PARI_NO_PIPES
 #define PARI_NO_INSTALL
+#define PARI_NO_FILES
 
 #ifndef _WIN32
 #  define UNIX

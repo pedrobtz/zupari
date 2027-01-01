@@ -2,32 +2,49 @@ Never touch the process's stdin, stdout and stderr.
 
 They belong to R: text written to them bypasses R's console, and reading
 stdin would take the input of the R session. pari_infile, pari_outfile and
-pari_errfile start as NULL; the host sets them, or its own PariOUT. With no
+pari_errfile start as NULL. Until the host sets them, output goes to a new
+callback, cb_pari_output, or nowhere if that is NULL too. With no
 input, input() and a prompt raise an error instead of waiting.
 
 Test: tools/ci/check-symbols.sh (no stdout, stderr or puts in the objects);
 selftest "streams" and "input".
 
+--- a/src/headers/paricom.h
++++ b/src/headers/paricom.h
+@@ -156,6 +156,7 @@ extern int  (*cb_pari_whatnow)(PariOUT *out, const cha
+ extern void (*cb_pari_ask_confirm)(const char *);
+ extern void (*cb_pari_init_histfile)(void);
+ extern int  (*cb_pari_whatnow)(PariOUT *out, const char *, int);
++extern void (*cb_pari_output)(int err, const char *s, size_t n);
+ extern void (*cb_pari_quit)(long);
+ extern void (*cb_pari_sigint)(void);
+ extern int (*cb_pari_handle_exception)(long);
 --- a/src/language/es.c
 +++ b/src/language/es.c
-@@ -613,20 +613,32 @@ static void
+@@ -613,20 +613,37 @@ _flush_log(void)
  _flush_log(void)
  { if (pari_logfile != NULL) (void)fflush(pari_logfile); }
  
-+/* pari_outfile and pari_errfile are NULL until the host sets them: a library
-+ * does not own the process's standard streams. */
++/* A library does not own the process's standard streams. pari_outfile and
++ * pari_errfile are NULL until the host sets them, and then text goes to
++ * cb_pari_output, if it is set: err is 0 or 1, and s has n characters. */
  static void
 -normalOutC(char c) { putc(c, pari_outfile); _putc_log(c); }
-+normalOutC(char c)
-+{ if (pari_outfile) putc(c, pari_outfile);
-+  _putc_log(c); }
++host_write(int err, FILE *f, const char *s, size_t n)
++{
++  if (f) _fputs(s, f);
++  else if (cb_pari_output) cb_pari_output(err, s, n);
++}
  static void
 -normalOutS(const char *s) { _fputs(s, pari_outfile); _puts_log(s); }
-+normalOutS(const char *s)
-+{ if (pari_outfile) _fputs(s, pari_outfile);
-+  _puts_log(s); }
++normalOutC(char c)
++{ char s[2]; s[0] = c; s[1] = 0;
++  host_write(0, pari_outfile, s, 1); _putc_log(c); }
  static void
 -normalOutF(void) { fflush(pari_outfile); _flush_log(); }
++normalOutS(const char *s)
++{ host_write(0, pari_outfile, s, strlen(s)); _puts_log(s); }
++static void
 +normalOutF(void) { if (pari_outfile) fflush(pari_outfile);
 +  _flush_log(); }
  static PariOUT defaultOut = {normalOutC, normalOutS, normalOutF};
@@ -35,13 +52,12 @@ selftest "streams" and "input".
  static void
 -normalErrC(char c) { putc(c, pari_errfile); _putc_log(c); }
 +normalErrC(char c)
-+{ if (pari_errfile) putc(c, pari_errfile);
-+  _putc_log(c); }
++{ char s[2]; s[0] = c; s[1] = 0;
++  host_write(1, pari_errfile, s, 1); _putc_log(c); }
  static void
 -normalErrS(const char *s) { _fputs(s, pari_errfile); _puts_log(s); }
 +normalErrS(const char *s)
-+{ if (pari_errfile) _fputs(s, pari_errfile);
-+  _puts_log(s); }
++{ host_write(1, pari_errfile, s, strlen(s)); _puts_log(s); }
  static void
 -normalErrF(void) { fflush(pari_errfile); _flush_log(); }
 +normalErrF(void) { if (pari_errfile) fflush(pari_errfile);
@@ -49,7 +65,7 @@ selftest "streams" and "input".
  static PariOUT defaultErr = {normalErrC, normalErrS, normalErrF};
  
  /**                         GENERIC PRINTING                       **/
-@@ -639,9 +651,9 @@ resetout(int initerr)
+@@ -639,9 +656,9 @@ initout(int initerr)
  void
  initout(int initerr)
  {
@@ -62,7 +78,7 @@ selftest "streams" and "input".
    resetout(initerr);
  }
  
-@@ -3385,7 +3397,7 @@ pari_kill_file(pariFILE *f)
+@@ -3385,7 +3402,7 @@ pari_kill_file(pariFILE *f)
  {
    if ((f->type & mf_PIPE) == 0)
    {
@@ -71,7 +87,7 @@ selftest "streams" and "input".
        pari_warn(warnfile, "close", f->name);
    }
  #ifdef HAVE_PIPES
-@@ -3393,7 +3405,7 @@ pari_kill_file(pariFILE *f)
+@@ -3393,7 +3410,7 @@ pari_kill_file(pariFILE *f)
    {
      if (f->type & mf_FALSE)
      {
@@ -80,7 +96,7 @@ selftest "streams" and "input".
          pari_warn(warnfile, "close", f->name);
        if (unlink(f->name)) pari_warn(warnfile, "delete", f->name);
      }
-@@ -3491,7 +3503,7 @@ popinfile(void)
+@@ -3491,7 +3508,7 @@ popinfile(void)
    pari_fclose(last_tmp_file);
    for (f = last_tmp_file; f; f = f->prev)
      if (f->type & mf_IN) { pari_infile = f->file; return 0; }
@@ -89,7 +105,7 @@ selftest "streams" and "input".
  }
  
  /* delete all "temp" files open since last reference point F */
-@@ -3518,7 +3530,7 @@ tmp_restore(pariFILE *F)
+@@ -3518,7 +3535,7 @@ tmp_restore(pariFILE *F)
      }
    }
    if (!f) {
@@ -98,7 +114,7 @@ selftest "streams" and "input".
      if (DEBUGLEVEL>1 && (!first || DEBUGLEVEL > 9))
      {
        first = 0;
-@@ -3568,7 +3580,7 @@ void
+@@ -3568,7 +3585,7 @@ killallfiles(void)
  killallfiles(void)
  {
    kill_file_stack(&last_tmp_file);
@@ -107,7 +123,7 @@ selftest "streams" and "input".
  }
  
  void
-@@ -3608,7 +3620,7 @@ void
+@@ -3608,7 +3625,7 @@ pari_close_files(void)
  pari_close_files(void)
  {
    if (pari_logfile) { fclose(pari_logfile); pari_logfile = NULL; }
@@ -116,7 +132,7 @@ selftest "streams" and "input".
  }
  
  static int
-@@ -3778,7 +3790,7 @@ pari_stdin_isatty(void)
+@@ -3778,7 +3795,7 @@ pari_stdin_isatty(void)
  #ifdef __EMSCRIPTEN__
    return pari_emscripten_isatty();
  #elif defined(HAS_ISATTY)
@@ -125,7 +141,7 @@ selftest "streams" and "input".
  #else
    return 1;
  #endif
-@@ -4067,12 +4079,18 @@ switchout_get_FILE(const char *name)
+@@ -4067,12 +4084,18 @@ switchout(const char *name)
  void
  switchout(const char *name)
  {
@@ -149,7 +165,7 @@ selftest "streams" and "input".
  
 --- a/src/language/gplib.c
 +++ b/src/language/gplib.c
-@@ -111,15 +111,7 @@ gp_handle_exception(long numerr)
+@@ -111,15 +111,7 @@ pari_hit_return(void)
  void
  pari_hit_return(void)
  {
@@ -182,7 +198,7 @@ selftest "streams" and "input".
      pari_set_last_newline(1);
    }
    update_logfile(prompt, s);
-@@ -1248,8 +1243,10 @@ get_line_from_file(const char *prompt, filtre_t *F, FILE *file)
+@@ -1248,8 +1243,10 @@ get_line_from_file(const char *prompt, filtre_t *F, FI
    char *s;
    input_method IM;
  
@@ -194,7 +210,7 @@ selftest "streams" and "input".
      IM.myfgets = (fgets_t)cb_pari_fgets_interactive;
    else
      IM.myfgets = (fgets_t)&fgets;
-@@ -1257,7 +1254,7 @@ get_line_from_file(const char *prompt, filtre_t *F, FILE *file)
+@@ -1257,7 +1254,7 @@ get_line_from_file(const char *prompt, filtre_t *F, FI
    IM.free = 0;
    if (! input_loop(F,&IM))
    {
@@ -205,7 +221,15 @@ selftest "streams" and "input".
    s = F->buf->buf;
 --- a/src/language/init.c
 +++ b/src/language/init.c
-@@ -725,7 +725,7 @@ pari_sighandler(int sig)
+@@ -119,6 +119,7 @@ int  (*cb_pari_whatnow)(PariOUT *out, const char *, in
+ int  (*cb_pari_handle_exception)(long);
+ int  (*cb_pari_err_handle)(GEN);
+ int  (*cb_pari_whatnow)(PariOUT *out, const char *, int);
++void (*cb_pari_output)(int err, const char *s, size_t n) = NULL;
+ void (*cb_pari_sigint)(void);
+ void (*cb_pari_pre_recover)(long);
+ void (*cb_pari_err_recover)(long);
+@@ -725,7 +726,7 @@ pari_sighandler(int sig)
        if (f && pari_outfile == f->file)
        {
          GP_DATA->pp->file = NULL; /* to avoid oo recursion on error */
@@ -216,7 +240,7 @@ selftest "streams" and "input".
        return; /* LCOV_EXCL_LINE */
 --- a/src/systems/mingw/mingw.c
 +++ b/src/systems/mingw/mingw.c
-@@ -45,77 +45,9 @@ win32_datadir(void)
+@@ -45,78 +45,10 @@ win32_datadir(void)
    return strdup(datadir);
  }
  
@@ -255,7 +279,8 @@ selftest "streams" and "input".
 -    fputs(s,f);
 -    return;
 -  }
--
++win32_ansi_fputs(const char* s, void* f) { fputs(s,f); }
+ 
 -  while(1) {
 -    char *p;
 -    p = strstr(s, "\x1b[");
@@ -292,7 +317,7 @@ selftest "streams" and "input".
 -    s = p;
 -  }
 -}
-+win32_ansi_fputs(const char* s, void* f) { fputs(s,f); }
- 
+-
  int
  win32_terminal_width(void)
+ {

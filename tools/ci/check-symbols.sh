@@ -1,6 +1,7 @@
 #!/bin/sh
 # No object of the library may reference what does not belong in R: the
-# process's streams and its end, other programs, foreign code, the environment.
+# process's streams and its end, other programs, foreign code, the environment,
+# files.
 # R CMD check looks for the first two groups only.
 #
 #   tools/ci/check-symbols.sh <directory of objects>
@@ -14,6 +15,10 @@ exit _exit _Exit abort quick_exit __assert_fail __assert_rtn _assert
 system _system popen _popen pclose _pclose fork vfork execv execve execvp execl posix_spawn
 dlopen dlsym LoadLibraryA LoadLibraryW GetProcAddress
 getenv _wgetenv putenv _putenv setenv RegOpenKeyExA
+fopen fopen64 _wfopen fdopen freopen open open64 _open _sopen creat opendir readdir unlink _unlink
+remove rename mkdir _mkdir rmdir stat stat64 __xstat _stat64 lstat access _access faccessat
+mkstemp tmpfile tmpnam tempnam getcwd chdir readlink getpwnam getpwuid
+CreateFileA CreateFileW GetFileAttributesA DeleteFileA
 alarm setitimer rand srand random srandom rand_r drand48'
 forbidden=$(echo $forbidden)
 
@@ -31,6 +36,7 @@ xargs nm -A -u < "$dir/objects.txt" 2>/dev/null |
     { s = $NF; seen++
       if (lead != "" && index(s, lead) == 1) s = substr(s, length(lead) + 1)
       sub(/^__imp_/, "", s)
+      sub(/\$.*$/, "", s)  # a variant of macOS, such as _stat$INODE64
       if (s in bad) { print "FAIL " $0; failed = 1 } }
     END { if (seen < 1000) { print "FAIL nm listed only " seen " symbols"; failed = 1 }
           exit failed }'

@@ -12,7 +12,7 @@ stack of buffers itself when PARI closes.
 
 --- a/src/headers/paripriv.h
 +++ b/src/headers/paripriv.h
-@@ -368,6 +368,9 @@ void init_filtre(filtre_t *F, Buffer *buf);
+@@ -368,6 +368,9 @@ void pop_buffer(void);
  Buffer *filtered_buffer(filtre_t *F);
  void kill_buffers_upto_including(Buffer *B);
  void pop_buffer(void);
@@ -22,7 +22,7 @@ stack of buffers itself when PARI closes.
  void kill_buffers_upto(Buffer *B);
  int gp_read_line(filtre_t *F, const char *PROMPT);
  void parse_key_val(char *src, char **ps, char **pt);
-@@ -536,6 +539,7 @@ void pari_close_parser(void);
+@@ -536,6 +539,7 @@ void pari_init_buffers(void);
  void pari_close_paths(void);
  void pari_close_primes(void);
  void pari_init_buffers(void);
@@ -53,11 +53,10 @@ stack of buffers itself when PARI closes.
  fix_buffer(Buffer *b, long newlbuf)
 --- a/src/language/gplib.c
 +++ b/src/language/gplib.c
-@@ -57,13 +57,30 @@ void
- pari_init_buffers(void)
+@@ -58,11 +58,28 @@ void
  { pari_stack_init(&s_bufstack, sizeof(Buffer*), (void**)&bufstack); }
  
-+void
+ void
 +pari_close_buffers(void)
 +{ kill_buffers_upto(NULL); pari_stack_delete(&s_bufstack); }
 +
@@ -65,7 +64,7 @@ stack of buffers itself when PARI closes.
 +push_buffer(Buffer *b)
 +{ pari_stack_pushp(&s_bufstack, (void*)b); }
 +
- void
++void
  pop_buffer(void)
  {
    if (s_bufstack.n)
@@ -75,16 +74,15 @@ stack of buffers itself when PARI closes.
 +    pari_free((void*)b->buf); pari_free((void*)b);
 +  }
  }
- 
++
 +/* for a host: count the buffers on entry, free the newer ones on exit */
 +long
 +pari_buffers_count(void) { return s_bufstack.n; }
 +void
 +pari_buffers_release(long n) { while (s_bufstack.n > n) pop_buffer(); }
-+
+ 
  /* kill all buffers until B is met or nothing is left */
  void
- kill_buffers_upto(Buffer *B)
 @@ -974,8 +991,7 @@ filtered_buffer(filtre_t *F)
  {
    Buffer *b = new_buffer();
@@ -97,7 +95,7 @@ stack of buffers itself when PARI closes.
  /* parse src of the form s=t (or s="t"), set *ps to s, and *pt to t.
 --- a/src/language/init.c
 +++ b/src/language/init.c
-@@ -1311,6 +1311,7 @@ pari_close_opts(ulong init_opts)
+@@ -1312,6 +1312,7 @@ pari_close_opts(ulong init_opts)
    pari_thread_close();
    pari_close_export();
    pari_close_files();
@@ -105,7 +103,7 @@ stack of buffers itself when PARI closes.
    pari_close_homedir();
    if (!(init_opts&INIT_noINTGMPm)) pari_kernel_close();
  
-@@ -1796,15 +1797,15 @@ pari_err2str(GEN e)
+@@ -1797,15 +1798,15 @@ pari_err2str(GEN e)
      const char *what = numerr == e_STACK? "PARI": "thread";
      const char *var = numerr == e_STACK? "parisizemax": "threadsizemax";
      size_t s = numerr == e_STACK? pari_mainstack->vsize: GP_DATA->threadsizemax;
