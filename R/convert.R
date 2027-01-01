@@ -1,3 +1,49 @@
+#' Convert an R value to a PARI value
+#'
+#' Makes a handle from a number, a vector, a matrix or a list, so that PARI does
+#' the arithmetic that follows.
+#'
+#' Use `as.pari()` for a value that R has, and [pari()] to run GP code. In
+#' `as.pari(2)^128 + 1` the calculation is R's own notation, and PARI does it
+#' exactly.
+#'
+#' The named functions, such as [pari_isprime()], and [pari_call()] convert their
+#' arguments in this way already, and so do the [operators][zupari_ops] when one
+#' side is a handle. They need no `as.pari()`.
+#'
+#' # What converts
+#' * Integers, and whole doubles up to `2^53 - 1` in size, become integers. A
+#'   fraction needs [pari_real()], which asks for a precision.
+#' * A vector of length one is a number, and any other length a row vector.
+#' * A matrix becomes a matrix, and a list a vector of its converted entries.
+#' * Text is read as a GP expression, one value for each string.
+#' * A handle is returned as it is.
+#'
+#' R computes an argument before PARI sees it, and rounds: in R, `2^127 - 1` is
+#' `2^127`. So a double beyond `2^53 - 1` is an error. Write such a number as text,
+#' or start from a small one: `as.pari(2)^127 - 1`.
+#'
+#' @param x An R value, text or a handle.
+#' @return A handle of class `zupari_gen`. Other values, such as `NA`, infinities,
+#'   `TRUE`, `NULL` and objects with a class, raise an error of class
+#'   `zupari_argument_error`.
+#' @seealso [as.double()][as.double.zupari_gen] and
+#'   [as.list()][as.list.zupari_gen] for the way back.
+#' @export
+#' @examples
+#' as.pari(2)^128 + 1
+#' as.pari(c(3, 1, 2))
+#' as.pari(matrix(1:4, 2))^10
+#' as.pari("2^127 - 1")
+as.pari <- function(x) {
+  call <- sys.call()
+  x <- check_value(x, call)
+  if (inherits(x, "zupari_gen")) {
+    return(x)
+  }
+  reply(.Call(zupari_value, x, 0L, Cstack_info()), call)
+}
+
 #' Real numbers with a stated precision
 #'
 #' Makes PARI real numbers of a precision that you choose. A double with a

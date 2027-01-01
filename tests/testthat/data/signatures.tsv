@@ -1,0 +1,207 @@
+signature	name	arguments
+	I	
+D"",s,	read	"no-such-file"
+D0,L,	plothsizes	1
+D0,L,DE	alarm	1
+D0,L,p	intnumgaussinit	5
+DG	List	[3, 1, 2]
+DGDG	randomprime	100 | Mod(1, 3)
+DGDGDGp	sumnummonieninit	| | 2
+DGDGGp	hypergeom	1/2 | 2 | 1/3
+DGDGp	sumnumlagrangeinit	1 | 1
+DGG	nfroots	| x^3 - 8
+DGGD0,L,	algtrace	zA | [1, 2, 3, 4, 5, 6, 7, 8]~ | 1
+DGGD1,L,DG	idealstar	zK | 5 | 2 | 2
+DGGDG	qfeval	[2, 1; 1, 3] | [1, 2]~ | [3, 4]~
+DGGDnD0,L,	algcharpoly	zA | [1, 2, 3, 4, 5, 6, 7, 8]~ | t | 1
+DGGG	algmul	zA | [1, 2, 3, 4, 5, 6, 7, 8]~ | [0, 1, 0, 1, 0, 0, 0, 0]~
+DGp	sumnuminit	2
+DrDs	default	"realprecision"
+DsD-1,L,	setdebug	"bnf" | 0
+G	primes	10
+GC	eval	x^2
+GD&	ellminimalmodel	ellinit([1, 2, 3, 4, 5])
+GD&DG	hyperellminimalmodel	x^6 + 64 | | [2]
+GD-1,L,	bitneg	5 | 8
+GD-1,L,D-1,L,	bestapprPade	(1 + x + O(x^5)) / (1 - x) | 2 | 1
+GD0,L,	Vec	x^2 + 3 | 5
+GD0,L,D0,L,	nfsubfields	x^4 + 1 | 2 | 1
+GD0,L,DGDG	qfbred	Qfb(5, 7, 9) | 1
+GD0,L,DGp	bnfinit	x^2 - 10 | 1 | [0.3]
+GD0,L,Dn	matfrobenius	[1, 2; 3, 4] | 0 | t
+GD0,L,p	eta	I/2 | 1
+GD1,L,	sigma	28 | 2
+GD1,L,p	besseljzero	0 | 2
+GD12,L,	ramanujantau	5 | 16
+GD2,L,	polgraeffe	x^2 + 3*x + 1 | 3
+GD4,L,	mfdim	[23, 2] | 1
+GD64,L,	fingerprint	x^2 + 1 | 32
+GDEDE	if	0
+GDG	binomial	10 | 3
+GDGD&	alggroupcenter	zS3
+GDGD-1,L,DG	nflist	"C3" | 49 | 0
+GDGD0,L,	contfrac	355/113 | [1, 1, 1] | 2
+GDGD0,L,Dn	galoissubcyclo	7 | 2 | 0 | t
+GDGD0,L,p	ellwp	zE | 1/3 | 1
+GDGD2,L,p	sumeulerrat	1/x^2 | 2 | 3
+GDGDG	Qfb	1 | 2 | 3
+GDGDGD&	polinterpolate	[1, 2, 3] | [1, 4, 9] | t
+GDGDGD0,L,	bnrconductor	zB | | | 1
+GDGDGD0,L,p	qfminim	[2, 1; 1, 2] | 4 | 10 | 2
+GDGDGp	polylogmult	[2, 1] | [1, 1] | 1
+GDGDVDVDE	matrix	2 | 3
+GDGp	ellinit	[1, 2] | 7
+GDP	elltaniyama	zE | 4
+GDPD0,L,	gammamellininvasymp	[0, 1] | 4 | 1
+GDPDn	ellformalw	zE | 6 | t
+GDPDnp	laurentseries	x -> sin(x) | 5 | t
+GDVDE	vector	3
+GDn	deriv	x^2*y^3 | y
+GDnD5,L,	charpoly	[1, 2; 3, 4] | t | 2
+GDnDGDP	Ser	[1, 2, 3] | t | 6
+GG	Mod	3 | 7
+GGD&	matkermod	[2, 4; 6, 8] | 12
+GGD&p	sqrtn	2 | 3
+GGD-1,L,	contfraceval	contfracinit([1, 2, 5, 14, 42]) | 1/5 | 1
+GGD0,L,	bnfisintnorm	zK | 6 | 1
+GGD0,L,DG	bnrinit	zK | 7 | 1 | 2
+GGD0,L,Dn	galoisfixedfield	galoisinit(x^4 + 1) | Vecsmall([2, 1, 4, 3]) | 2 | t
+GGD0,L,DnDn	ellisogeny	zE | [5, 5] | 0 | t | u
+GGD0,L,p	lfun	1 | 3 | 1
+GGD1,L,	bnfisprincipal	zK | 6 | 0
+GGD2,L,	rnfisnorminit	y^2 + 1 | x^2 - 2 | 1
+GGD3,L,	algtensor	zA | alginit(nfinit(y^2 - 5), [3, [[], []], [0, 0]]) | 0
+GGD4,L,	ideallist	zK | 4 | 2
+GGD8,L,p	lfunzeros	1 | 20 | 4
+GGDG	ellchangepoint	[1, 2] | [1, 2, 3, 4]
+GGDGD0,L,	idealfactorback	zK | [2, 3] | [1, 2] | 1
+GGDGD0,L,p	dirpowerssum	10 | 2 | n -> n | 1
+GGDGDG	qfisom	[2, 1; 1, 2] | [2, -1; -1, 2] | [1, 1]
+GGDGDGD0,L,	qfcvp	[2, 1; 1, 2] | [1/2, 1/3]~ | 3 | 2 | 0
+GGDGp	incgam	2 | 3 | 1
+GGDP	msqexpansion	zM | msfromell(zE, 1)[2] | 5
+GGDn	divrem	x^3 + y | x + 1 | x
+GGDnD0,L,	polresultant	x^2 + y | x + y^2 | y | 1
+GGDnD3,L,	alginit	nfinit(y^2 - 5) | [-1, -1] | x | 1
+GGG	nfeltadd	zK | y | [1, 2]~
+GGGD&	nfeltval	zK | 6 | idealprimedec(zK, 2)[1]
+GGGD0,L,	idealpow	zK | 2 | 3 | 1
+GGGD1,L,	diffop	x^2*y | [x, y] | [y, x] | 2
+GGGDG	elllog	ellinit([1, 1], 101) | [72, 29] | [72, 29] | 105
+GGGDn	rnfcharpoly	nfinit(y^2 + 1) | x^2 + y | Mod(x + y, x^2 + y) | x
+GGGG	ellweilpairing	ellinit([0, 1], 7) | [0, 1] | [0, 6] | 3
+GGGGDn	nfgrunwaldwang	nfinit(y^2 + 1) | [idealprimedec(nfinit(y^2 + 1), 5)[1]] | [2] | [] | x
+GGGL	polhensellift	x^2 + 1 | [x - 2, x + 2] | 5 | 4
+GGGLLD&p	mfslashexpansion	mfinit([11, 2], 0) | mfbasis([11, 2], 0)[1] | [0, -1; 1, 0] | 3 | 0
+GGGLp	lfunartin	nfinit(x^6 + 108) | galoisinit(nfinit(x^6 + 108)) | galoischartable(galoisinit(nfinit(x^6 + 108)))[1][, 3] | 1
+GGGp	hyperu	1 | 2 | 3
+GGL	factorpadic	x^2 + 1 | 5 | 4
+GGLD&	hgmeulerfactor	hgminit([5]) | 1/2 | 7
+GGLDG	ellpadicbsd	zE | 5 | 4 | 1
+GGLDGD0,L,DG	ellpadicL	zE | 3 | 3 | 0 | 0 | 1
+GGLG	ellpadiclog	ellinit([0, 0, 1, -1, 0]) | 5 | 6 | ellmul(ellinit([0, 0, 1, -1, 0]), [0, 0], 8)
+GGLGDG	ellpadicheight	ellinit([0, 0, 1, -1, 0]) | 5 | 4 | [0, 0]
+GGLp	ellsaturation	ellinit([0, 0, 1, -1, 0]) | [[1, 0]] | 10
+GGUD0,U,	idealredmodpower	zK | 12 | 2 | 100
+GGp	agm	1 | 2
+GL	bittest	5 | 2
+GLD0,L,	algdep	1.41421356237309504880 | 2 | 10
+GLD0,L,D0,L,	polsubcyclofast	7 | 3 | 1 | 1
+GLD0,L,p	mftaylor	zF | 3 | 0
+GLD1,L,	mfcoefs	zF | 5 | 2
+GLD1,L,D0,L,	ellpadiclambdamu	zE | 3 | 1 | 0
+GLDG	powers	3 | 4 | 2
+GLDGp	asympnumraw	n -> (1 + 1/n)^n | 3 | 1
+GLDn	polcoef	x^2*y + y^3 | 3 | y
+GLL	seralgdep	1/sqrt(1 - 4*t + O(t^12)) | 2 | 2
+GLLD-1,L,	mspadicinit	zM | 3 | 4 | 0
+GLp	lfunan	1 | 5
+GU	lfunsympow	zE | 2
+GUL	polteichmuller	x^2 + x + 1 | 2 | 4
+Gn	serprec	x + O(x^5) | x
+GnDP	taylor	1/(1 - t) | t | 4
+GnG	subst	x^2 + y | x | 3
+Gp	sqrt	2
+L	bernfrac	12
+LD0,L,	mfperiodpolbasis	12 | 1
+LD0,L,D1,L,	galoisgetpol	6 | 1 | 1
+LD0,L,DGDnD0,L,	polmodular	2 | 0 | Mod(5, 101) | y | 0
+LD0,L,p	zetamultall	3 | 1
+LD1,L,DG	polchebyshev	5 | 2 | t
+LDG	polcyclo	12 | 2
+LDGD0,L,	polhermite	3 | t | 1
+LDGDG	partitions	5 | [2, 4] | 3
+LDGDGD0,L,	pollaguerre	3 | 1 | t | 0
+LDn	poltchebi	4 | t
+LDnDn	ellmodulareqn	2 | x | y
+LG	numtoperm	5 | 42
+LGD0,L,	plotrecthraw	1 | [[1, 2], [3, 4]] | 0
+LGD0,L,Dn	factormodcyclo	15 | 2 | 1 | t
+LGD0,L,p	polylog	2 | 1/2 | 1
+LGp	dirpowers	5 | 2
+LL	polzagier	5 | 2
+LLD1,L,	stirling	7 | 3 | 2
+LLDn	polsubcyclo	7 | 3 | t
+Lp	factorial	20
+UDG	harmonic	10 | 2
+UGG	mftocoset	11 | [1, 2; 3, 7] | mfcosets(11)
+iDGGD&	algisinv	zA | [1, 2, 3, 4, 5, 6, 7, 8]~
+iDGGGD&	algisdivl	zA | [1, 2, 3, 4, 5, 6, 7, 8]~ | [0, 1, 0, 1, 0, 0, 0, 0]~
+iG	sign	-3
+iGD0,L,	algissimple	zA | 1
+iGDG	ellissupersingular	ellinit([0, 1]) | 5
+iGG	cmp	3 | 4
+iGGD&	mapisdefined	Map([1, 2; 3, 4]) | 3
+iGGDG	algisisom	zA | zA
+iGGGD&	alglatcontains	zA | alglathnf(zA, matid(8)) | [1, 2, 3, 4, 5, 6, 7, 8]~
+l	getstack	
+lG	bigomega	360
+lGD&	issquare	16
+lGD-1,L,p	lfunorderzero	1 | 2
+lGD0,L,	bnfcertify	zK | 1
+lGDG	ellrootno	zE | 11
+lGDGD&	ispower	64 | 3
+lGDGD0,L,p	lfunthetacost	1 | 2 | 0
+lGDGDG	bnrisconductor	zB
+lGDGp	lfuncheckfeq	1 | 1.2
+lGG	kronecker	3 | 7
+lGGD&	logint	1000 | 10
+lGGD0,L,	setsearch	[1, 3, 5] | 4 | 1
+lGGDG	hilbert	3 | 5 | 3
+lGGG	bnrisgalois	bnrinit(bnfinit(y^2 + 1), 5) | galoisinit(y^2 + 1) | Mat(1)
+lGGGD&	ellisdivisible	ellinit([0, 0, 1, -1, 0]) | [1, 0] | 2
+lGGGDG	nfhilbert	zK | 3 | 5 | idealprimedec(zK, 3)[1]
+lGGGG	nfislocalpower	nfinit(y^2 + 1) | idealprimedec(nfinit(y^2 + 1), 5)[1] | -1 | 2
+lGGLD&	nfeltispower	nfinit(y^2 + 1) | -4 | 4
+lU	primeisregular	37
+lp	getlocalprec	
+ls	system	"echo ran"
+lsD"r",s,	fileopen	"no-such-file" | "r"
+mG	algbasis	zA
+p	Pi	
+s	getenv	"HOME"
+s*	Str	x^2 | "a" | 3
+sDn	varhigher	"zv" | x
+ss*	strprintf	"%d and %s" | 5 | "b"
+v	exportall	
+vDG	fileflush	1
+vG	setrand	42
+vGD-1,L,	dbg_x	x | 1
+vGD0,L,	plotdraw	1
+vL	plotclip	1
+vLDGDGD0,L,	plotinit	1 | 50 | 50 | 0
+vLG	plotpointsize	1 | 2
+vLGG	plotmove	1 | 2 | 3
+vLGGD0,L,	plotbox	1 | 5 | 6 | 1
+vLGGGG	plotscale	1 | 0 | 10 | 0 | 10
+vLL	plotlinetype	1 | 2
+vLLGGD0,L,	plotcopy	1 | 2 | 3 | 4 | 0
+vLs	filewrite	1 | "x"
+vLsD0,L,	plotstring	1 | "abc" | 0
+vr	kill	"zgone"
+vrr	alias	"zalias" | "gcd"
+vrrD"",r,D"",s,	install	"addii" | "GG" | "zadd" | ""
+vrs	addhelp	"zhelp" | "some help"
+vs*	print	1 | "a" | [1, 2]
+vsDG	writebin	"no-such-file" | 1
+vss*	printsep	":" | 1 | 2

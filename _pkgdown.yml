@@ -2,3 +2,37 @@ url: https://pedrobtz.github.io/zupari/
 template:
   bootstrap: 5
 
+reference:
+- title: Integers and primes
+  contents:
+  - pari_gcd
+  - pari_factor
+  - pari_isprime
+  - pari_eulerphi
+  - pari_binomial
+- title: Functions, polynomials, fields and curves
+  contents:
+  - pari_zeta
+  - pari_polroots
+  - pari_bnfinit
+  - pari_ellinit
+- title: Everything else in PARI
+  desc: Call any GP function by name, or run GP code.
+  contents:
+  - pari_call
+  - pari
+- title: Values
+  desc: Make them, calculate with them and convert them.
+  contents:
+  - as.pari
+  - pari_real
+  - zupari_ops
+  - as.double.zupari_gen
+  - zupari_gen
+- title: Settings
+  contents:
+  - pari_options
+  - pari_version
+- title: internal
+  contents:
+  - zupari-package

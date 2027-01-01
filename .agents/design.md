@@ -137,6 +137,7 @@ pari_polroots("x^3 - 2")             # text is read as a GP expression
 
 x  <- pari("2^127 - 1")              # parse a GP expression, get a handle
 pari_call("isprime", x)              # any GP function, by name
+as.pari(2)^128 + 1                   # convert an R value, then calculate
 f  <- pari_call("factor", pari("2^128 + 1"))
 as.character(x); as.double(x)        # explicit conversions only
 as.list(f)                           # PARI matrix -> list of columns
@@ -243,6 +244,40 @@ Decided 2027-01-01, in Stage 3. One internal function, `check_value()` with
 - **Functions.** `abs()`, `sign()`, `floor()`, `ceiling()` and `trunc()` work on
   handles. The others of R's `Math` group are refused: `round()` breaks ties
   differently in PARI, and the rest need a precision.
+
+Decided 2027-01-01, in Stage 4:
+
+- **`as.pari(x)`** (maintainer, 2027-01-01) converts an R value by the rule above and
+  returns a handle as it is. `pari()` runs GP code. It is an ordinary function, since
+  nothing needs methods for it yet.
+- **`pari_call()` reads PARI's own table** in the running library: the name and the
+  codes of the arguments. PARI makes the closure, as its `call()` does, and zupari
+  checks the codes first. No GP text is put together, so a value cannot change the
+  meaning of a call.
+- **`NULL` leaves an argument out,** in the middle or at the end, because `NULL` has no
+  PARI value. An argument that GP requires raises `zupari_argument_error`, and so does a
+  wrong number of them.
+- **No argument names.** PARI's table has none. Its help text has, but as prose: one
+  name there can be another in the manual, and some functions have no such line. A
+  name in `...` raises `zupari_argument_error`. The named functions have names of
+  their own.
+- **Code is not an argument.** A code that takes GP source to run (`E`, `I`, `J`, with
+  the variable `V`) or a variable to change (`W`, `&`) raises
+  `zupari_function_error` when it is required, and `zupari_argument_error` when it is
+  optional and given. PARI compiles such code inside the function's own scope, which a
+  value cannot give, so the error says to write the call for `pari()`. A function
+  value is an argument: `pari_call("apply", "n -> n^2", 1:3)`. The signatures
+  concerned are in `tests/testthat/data/signatures-unsupported.tsv`. So is that of
+  `gcharlocal`, of which PARI cannot make a closure.
+- **Functions of GP code** are called in the same way, on copies of the values behind
+  handles, because `f(~x)` may change its argument.
+- **Only names.** An operator or a helper of PARI, such as `_+_`, is not a name.
+  Operators have R's notation. `pari_get(x, name)` reads `x.name`. An unknown name of
+  either kind raises `zupari_function_error`.
+- **`TRUE` and `FALSE` stay refused,** also for a flag. GP's flags are numbers, often
+  with more than two values.
+- **Named functions** have the defaults of GP, `x` or `n` for the first argument, and
+  words where GP has one letter: `domain`, `order`. They add nothing to `pari_call()`.
 
 ## 5. Embedding PARI in R
 
@@ -408,6 +443,12 @@ derived work, so `zupari` is `GPL (>= 2)`. Consequences:
 - **Curves and fields:** LMFDB entries for a fixed list of labels, stored
   as text.
 - **Sequences:** OEIS b-files for a fixed list of A-numbers.
+- **Licence of these values,** decided 2027-01-01: OEIS is CC BY-SA 4.0, which a
+  package under GPL version 2 or later cannot take in. LMFDB's licence could not be
+  read by a program. Both stay in the repository, in `tests/testthat/published/`, and
+  out of the tarball. Their tests are skipped where the files are absent, which
+  includes R CMD check. Single values, cited in `test-functions.R`, are checked
+  everywhere.
 - **The embedding (§5):** scripted failures: an error in a nested call, an
   interrupt mid-factorisation, stack growth to the limit, fork, save and
   load, unload with live handles.

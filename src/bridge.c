@@ -7,7 +7,9 @@
 #include "pari.h"
 #include "paripriv.h"
 
-extern THREAD void *PARI_stack_limit; /* language/anal.h */
+/* language/anal.h */
+extern THREAD void *PARI_stack_limit;
+extern entree *do_alias(entree *ep);
 
 /* Address space for stack_max is reserved, not used, and 1 GB of it is there
  * on every machine R runs on. */
@@ -19,7 +21,7 @@ static sigjmp_buf env;
 
 static char *result = NULL; /* malloc'ed; owned here until the next entry */
 static int no_memory = 0;
-static int no_value = 0;
+static zp_status refusal = ZP_OK; /* why refuse() was called */
 static char error_name[32];
 static char *error_message = NULL;
 static int in_handler = 0;
@@ -80,7 +82,7 @@ static int
 on_error(GEN e)
 {
   char *s;
-  if (in_handler) return 0;
+  if (in_handler || refusal != ZP_OK) return 0;
   in_handler = 1;
   snprintf(error_name, sizeof(error_name), "%s", numerr_name(err_get_num(e)));
   if (err_get_num(e) == e_STACK)
@@ -121,7 +123,8 @@ clear(void)
     free(printed[i].s); printed[i].s = NULL;
     printed[i].used = printed[i].size = 0;
   }
-  no_memory = no_value = in_handler = 0;
+  no_memory = in_handler = 0;
+  refusal = ZP_OK;
 }
 
 zp_status
@@ -225,7 +228,7 @@ zp_run(void (*body)(void *), void *data)
     keep(&error_message, "the evaluation was abandoned");
   }
   if (no_memory) return ZP_NO_MEMORY;
-  return no_value ? ZP_NO_VALUE : status;
+  return refusal != ZP_OK ? refusal : status;
 }
 
 /* A handle: a copy that does not depend on PARI's stack. */
@@ -252,6 +255,15 @@ zp_eval(const char *code, void **value)
   if (status != ZP_OK) { zp_free(a.value); a.value = NULL; }
   *value = a.value;
   return status;
+}
+
+/* Leave the entry with a status of the bridge's own, and a message. */
+static void
+refuse(zp_status status, const char *message)
+{
+  keep(&error_message, message);
+  refusal = status;
+  pari_err(e_MISC, "%s", message);
 }
 
 /* A whole double. */
@@ -285,7 +297,7 @@ static GEN
 source_to_value(const char *s)
 {
   GEN z = gp_read_str_multiline(s, NULL);
-  if (z == gnil) { no_value = 1; pari_err(e_MISC, "no value"); }
+  if (z == gnil) refuse(ZP_NO_VALUE, "no value");
   return z; /* PARI's compiler made it a copy of any variable */
 }
 
@@ -413,6 +425,218 @@ zp_operate(const char *op, const zp_arg *x, int n, void **value, int *answer)
   status = run_for_value(operate_body, &a, value);
   *answer = a.answer;
   return status;
+}
+
+/* How GP's help writes a call, such as "isprime(x,{flag=0})", or the name. */
+static const char *
+usage(entree *ep)
+{
+  const char *name = ep->name, *end;
+  size_t n = strlen(name);
+  if (!strncmp(name, "_.", 2)) return name + 1;
+  if (ep->help && !strncmp(ep->help, name, n) && ep->help[n] == '('
+      && (end = strstr(ep->help, "): ")))
+    return stack_sprintf("%.*s", (int)(end + 1 - ep->help), ep->help);
+  return name;
+}
+
+/* What does not return to its caller, or asks who that is. */
+static int
+is_control(const char *name)
+{
+  static const char *names[] = { "break", "next", "return", "self" };
+  size_t i;
+  for (i = 0; i < numberof(names); i++) if (!strcmp(name, names[i])) return 1;
+  return 0;
+}
+
+static entree *
+find_function(const char *name)
+{
+  int member = !strncmp(name, "_.", 2);
+  const char *shown = member ? name + 2 : name;
+  entree *ep = is_entry(name);
+  if (ep) ep = do_alias(ep);
+  if (!ep || EpVALENCE(ep) == EpNEW)
+    refuse(ZP_NO_FUNCTION, stack_sprintf("PARI has no %sfunction \"%s\"",
+                                         member ? "member " : "", shown));
+  if (EpVALENCE(ep) == EpVAR)
+  {
+    if (!ep->value || typ((GEN)ep->value) != t_CLOSURE)
+      refuse(ZP_NO_FUNCTION,
+             stack_sprintf("\"%s\" is a variable and not a function", shown));
+  }
+  else if (!ep->value || !ep->code || is_control(ep->name))
+    refuse(ZP_NO_FUNCTION, stack_sprintf("\"%s\" is a part of the GP language, "
+           "which only pari() can evaluate", shown));
+  return ep;
+}
+
+/* One argument in the codes of a function: see "The prototype" in PARI's
+ * libpari manual, and parseproto() in language/compile.c. */
+typedef struct {
+  char code;
+  int optional;
+  int rest; /* all the arguments from here on */
+  int late; /* comes after one that PARI fills in */
+} parameter;
+
+static int
+next_parameter(const char **codes, parameter *a)
+{
+  const char *p = *codes;
+  while (*p && strchr("CpbPf", *p)) p++; /* PARI fills these in */
+  a->late = p != *codes;
+  if (!*p || *p == '\n') return 0;
+  a->optional = *p == 'D';
+  a->rest = 0;
+  if (*p == 'D' && strchr("G&WVIEJnPrs", p[1])) { a->code = p[1]; p += 2; }
+  else if (*p == 'D')
+  { /* Ddefault,code, */
+    p = strchr(p, ',') + 1;
+    a->code = *p; p += 2;
+  }
+  else
+  {
+    a->code = *p++;
+    if (a->code == 'V' && *p == '=') p += 2; /* V=G, one argument: x = a */
+    else if (*p == '*') { a->rest = 1; p++; }
+  }
+  *codes = p;
+  return 1;
+}
+
+/* Why an argument with this code cannot come from R, or NULL. */
+static const char *
+not_a_value(char code)
+{
+  switch (code)
+  {
+    case 'V': case 'E': case 'I': case 'J':
+      return "GP code to run";
+    case 'W': case '&':
+      return "a GP variable to change";
+    default:
+      return NULL;
+  }
+}
+
+static int
+is_given(const zp_arg *x, long n, long i)
+{ return i < n && x[i].kind != ZP_MISSING; }
+
+/* Check n arguments, the last of them given, against the codes of a built-in
+ * function. */
+static void
+check_call(entree *ep, const zp_arg *x, long n)
+{
+  const char *why, *codes = ep->code;
+  long least = 0, most = 0, skipped = 0, rest = 0;
+  parameter a;
+  if (*codes && strchr("vilum", *codes)) codes++; /* the type of the result */
+  while (!rest && next_parameter(&codes, &a))
+  {
+    why = not_a_value(a.code);
+    if (why && !a.optional)
+      refuse(ZP_NO_FUNCTION, stack_sprintf("%s takes %s: write the call as text "
+             "for pari()", usage(ep), why));
+    if (a.late) /* PARI makes no closure of it */
+      refuse(ZP_NO_FUNCTION, stack_sprintf("%s cannot be called by name: write "
+             "the call as text for pari()", usage(ep)));
+    if (why && is_given(x, n, most))
+      refuse(ZP_BAD_CALL, stack_sprintf("argument %ld of %s is %s: write the "
+             "call as text for pari()", most + 1, usage(ep), why));
+    rest = a.rest;
+    do
+    { /* once, or for each of the rest */
+      if (most < n && !a.optional && !is_given(x, n, most) && !skipped)
+        skipped = most + 1;
+      if (!rest || most < n) most++;
+    } while (rest && most < n);
+    if (!a.optional && !rest) least = most;
+  }
+  if (n < least || n > most)
+  {
+    if (rest) why = stack_sprintf("at least %ld", least);
+    else if (least == most) why = stack_sprintf("%ld", least);
+    else why = stack_sprintf("%ld to %ld", least, most);
+    refuse(ZP_BAD_CALL, stack_sprintf("%s takes %s argument%s, not %ld",
+           usage(ep), why, least == 1 && most == 1 ? "" : "s", n));
+  }
+  if (skipped)
+    refuse(ZP_BAD_CALL, stack_sprintf("argument %ld of %s cannot be left out",
+                                      skipped, usage(ep)));
+}
+
+static void
+call_body(void *data)
+{
+  operate_args *a = (operate_args *)data;
+  entree *ep = find_function(a->op);
+  long i, arity, n = a->n;
+  int builtin = EpVALENCE(ep) != EpVAR;
+  GEN z, f, args;
+
+  while (n && a->x[n-1].kind == ZP_MISSING) n--;
+  if (builtin) check_call(ep, a->x, n);
+  args = cgetg(n + 1, t_VEC);
+  for (i = 0; i < n; i++)
+  {
+    /* A function that GP code defined may change its argument, f(~x). */
+    z = is_given(a->x, n, i) ? arg_value(a->x + i) : NULL;
+    gel(args,i+1) = z && !builtin && a->x[i].kind == ZP_HANDLE ? gcopy(z) : z;
+  }
+  if (!builtin)
+  { /* an argument can have been text that defines it again, or kills it */
+    ep = find_function(a->op);
+    builtin = EpVALENCE(ep) != EpVAR;
+  }
+  f = builtin ? strtofunction(ep->name) : gcopy((GEN)ep->value);
+  arity = closure_arity(f);
+  if (closure_is_variadic(f) && lg(args) - 1 >= arity)
+  { /* the last one is the vector of the rest */
+    GEN all = cgetg(arity + 1, t_VEC);
+    for (i = 1; i < arity; i++) gel(all,i) = gel(args,i);
+    gel(all,arity) = cgetg(lg(args) - arity + 1, t_VEC);
+    for (; i < lg(args); i++)
+    {
+      if (!gel(args,i))
+        refuse(ZP_BAD_CALL, stack_sprintf("argument %ld of %s cannot be left out",
+                                          i, a->op));
+      gmael(all,arity,i-arity+1) = gel(args,i);
+    }
+    args = all;
+  }
+  if (lg(args) - 1 > arity)
+    refuse(ZP_BAD_CALL, stack_sprintf("%s takes at most %ld argument%s, not %ld",
+                                      a->op, arity, arity == 1 ? "" : "s", n));
+  z = closure_callgenvec(f, args);
+  if (z && z != gnil) a->value = new_handle(z);
+}
+
+zp_status
+zp_call(const char *name, const zp_arg *x, int n, void **value)
+{
+  operate_args a = { NULL, NULL, 0, NULL, 0 };
+  a.op = name; a.x = x; a.n = n;
+  return run_for_value(call_body, &a, value);
+}
+
+size_t
+zp_functions(const char **names, const char **codes, size_t n)
+{
+  size_t count = 0;
+  long i;
+  entree *ep;
+  if (!started) return 0;
+  for (i = 0; i <= functions_hash_MASK; i++)
+    for (ep = functions_hash[i]; ep; ep = ep->next)
+    {
+      if (!EpSTATIC(ep)) continue;
+      if (count < n) { names[count] = ep->name; codes[count] = ep->code; }
+      count++;
+    }
+  return count;
 }
 
 /* The entries of a list, or x itself. NULL: an empty list. */

@@ -43,9 +43,10 @@ One row per boundary the package crosses. An oracle knows the answer.
 | R values to PARI               | round trip to the original R value; C's own text of it; `gmp` for big integers | `test-convert.R`, `test-gmp.R`, `test-exact.R` |
 | PARI values to R               | round trip to the original R value; GP expressions of powers of two | `test-convert.R`, `test-exact.R` |
 | Operators on handles           | the same expression as GP text; `gmp` for big integers            | `test-ops.R`, `test-gmp.R` |
-| GP functions called by name    | the same call written as GP text, one per argument signature      | gap #6     |
-| Number fields and curves       | LMFDB entries for a fixed list of labels                          | gap #6     |
-| Integer sequences              | OEIS b-files for a fixed list of A-numbers                        | gap #6     |
+| GP functions called by name    | the same call written as GP text, one per argument signature      | `test-call.R` |
+| Named functions                | the same call written as GP text, and a published value           | `test-functions.R` |
+| Number fields and curves       | LMFDB entries for a fixed list of labels                          | `test-lmfdb.R`, in `coverage.yaml`: not in the tarball |
+| Integer sequences              | OEIS b-files for a fixed list of A-numbers                        | `test-oeis.R`, in `coverage.yaml`: not in the tarball |
 <!-- markdownlint-enable MD013 -->
 
 ## Objects
@@ -70,6 +71,7 @@ One row per limit the package enforces. "Straddled by" is the test of
 | C stack left for PARI         | bytes         | `test-stack.R`; `selftest.c`, "a small C stack" |
 | `precision`                   | digits        | `test-options.R` |
 | sizes, `2^53` bytes at most   | bytes         | `test-options.R` |
+| arguments of a GP function    | count         | `test-call.R` |
 | R integer range               | integer value | `test-exact.R` |
 | whole doubles in, `2^53 - 1`; out, `2^53` | integer value | `test-exact.R` |
 | largest double                | real value    | `test-exact.R` |

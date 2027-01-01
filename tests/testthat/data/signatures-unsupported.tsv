@@ -1,0 +1,47 @@
+signature	name	reason
+D1,L,	break	it acts on the GP code that calls it
+EVEDE	iferr	it takes GP code to run
+GGGpD&	gcharlocal	PARI makes no closure of a code with an argument after p
+GV=GGED0,M,D0,L,p	plothexport	it takes GP code to run
+GV=GGJD0,M,D0,L,p	parplothexport	it takes GP code to run
+GVE	sumdiv	it takes GP code to run
+LLVVJ	parmatrix	it takes GP code to run
+LV=GGED0,M,D0,L,p	plotrecth	it takes GP code to run
+LVJ	parvector	it takes GP code to run
+NA	my	GP compiles it itself and the table has no code for it
+V=GED0,L,p	prodinf	it takes GP code to run
+V=GED1,L,p	sumnumsidi	it takes GP code to run
+V=GEDGp	derivnum	it takes GP code to run
+V=GEGD0,L,DGp	intnumosc	it takes GP code to run
+V=GEp	suminf	it takes GP code to run
+V=GGED0,L,p	intfuncinit	it takes GP code to run
+V=GGED0,M,D0,L,p	ploth	it takes GP code to run
+V=GGEDG	direuler	it takes GP code to run
+V=GGEDGp	intcirc	it takes GP code to run
+V=GGEp	prodeuler	it takes GP code to run
+V=GGGED0,L,p	solvestep	it takes GP code to run
+V=GGJ	parsum	it takes GP code to run
+V=GGJD0,M,D0,L,p	parploth	it takes GP code to run
+WGGDG	mapapply	it changes a GP variable
+m	self	it acts on the GP code that calls it
+mWGD0,L,	listput	it changes a GP variable
+mWGL	listinsert	it changes a GP variable
+vEI	until	it takes GP code to run
+vGVI	fordiv	it takes GP code to run
+vGVJDVDI	parforeach	it takes GP code to run
+vV=GDGGI	forprimestep	it takes GP code to run
+vV=GDGGJDVDI	parforprimestep	it takes GP code to run
+vV=GDGI	forcomposite	it takes GP code to run
+vV=GDGJDVDI	parfor	it takes GP code to run
+vV=GGEDGDGp	plot	it takes GP code to run
+vV=GGGI	forstep	it takes GP code to run
+vV=GGI	for	it takes GP code to run
+vV=GID0,L,	forvec	it takes GP code to run
+vV=GIDGDG	forpart	it takes GP code to run
+vV=GJDVDID0,L,	parforvec	it takes GP code to run
+vVGDGI	forqfvec	it takes GP code to run
+vVLLID0,L,	forell	it takes GP code to run
+vWD0,L,	listpop	it changes a GP variable
+vWG	mapdelete	it changes a GP variable
+vWGG	mapput	it changes a GP variable
+vWL	bitclear	it changes a GP variable

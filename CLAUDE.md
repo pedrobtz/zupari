@@ -32,8 +32,10 @@ this file. It records the RFC it came from.
 
 PARI is vendored and compiles on all platforms. `pari()` evaluates GP text and
 returns a handle, which prints, converts to R values and works with R's
-operators. `pari_real()` makes real numbers, and `pari_options()` sets the stack
-and the precision. `pari_call()` and the named functions do not exist yet. The roadmap in [`.agents/roadmap.md`](.agents/roadmap.md) takes
+operators. `pari_call()` calls any GP function by name, 21 common ones have a
+function of their own, and `as.pari()` and `pari_real()` convert R values.
+`pari_options()` sets the stack and the precision. Nothing interrupts a computation
+yet. The roadmap in [`.agents/roadmap.md`](.agents/roadmap.md) takes
 it to v0.1.0.
 
 ## Versions and dependents
@@ -90,6 +92,10 @@ An R value enters PARI in one way only: `check_value()` in `R/convert.R` refuses
 is not exact, `describe()` in `gen.c` turns the rest into a `zp_arg` of plain C
 numbers, and `arg_value()` in the bridge builds it on PARI's stack.
 
+A call by name goes through `zp_call()`. It reads the argument codes of PARI's own table
+(`entree`), checks the arguments against them, and lets PARI make and run the closure.
+Each `pari_*()` function in `R/functions.R` is one line of `call_pari()`.
+
 `src/Makevars.in` and `src/Makevars.win` list the vendored objects and are
 written by the import script from the templates in `tools/vendor/`. `configure`
 writes `src/Makevars`, only to add `-fno-strict-aliasing`. Everything that
@@ -139,6 +145,12 @@ not in the tarball:
   A mismatch is never a reason. The only normalisations are the line with the
   total time and carriage returns.
 - `selftest.c` checks what `bridge.h` and the patches promise.
+
+`test-call.R` calls one function of each argument signature that the library has. The
+list is `tests/testthat/data/signatures.tsv`, and `signatures-unsupported.tsv` has the
+others with a reason. A new release of PARI that brings a new signature fails the
+test until it is in one of them. `tests/testthat/published/` has values of OEIS and LMFDB,
+whose licences keep them out of the tarball, so R CMD check skips those tests.
 
 `tools/fuzz/harness.c` fuzzes GP text: an exact value must equal the value of its
 own text. `tools/alloc-exercise.R` is what `alloc-failure.yaml` runs, once for each

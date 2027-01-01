@@ -139,3 +139,42 @@ test_that("an environment variable does not come back", {
 test_that("input() does not wait for a console", {
   expect_error(pari("input()"), class = "zupari_e_MISC_error")
 })
+
+test_that("what is blocked as GP text is blocked by name", {
+  dir <- tempfile("secure")
+  dir.create(dir)
+  on.exit(unlink(dir, recursive = TRUE))
+  old <- setwd(dir)
+  on.exit(setwd(old), add = TRUE, after = FALSE)
+  writeLines("\"SECRET-4711\"", "kept")
+  Sys.setenv(ZUPARI_SECRET = "SECRET-4711")
+  on.exit(Sys.unsetenv("ZUPARI_SECRET"), add = TRUE)
+  run <- '"echo ran > made"'
+  calls <- list(
+    list("read", '"kept"'), list("readvec", '"kept"'), list("readstr", '"kept"'),
+    list("read"), list("fileopen", '"kept"'), list("fileopen", '"made"', '"w"'),
+    list("write", '"made"', 1), list("write1", '"kept"', 1),
+    list("writetex", '"made"', 1), list("writebin", '"made"', 1),
+    list("default", '"log"', 1),
+    list("default", '"secure"', 0), list("default", '"prettyprinter"', run),
+    list("system", run), list("extern", run), list("externstr", run),
+    list("fileextern", run), list("fileextern", run, '"w"'),
+    list("install", '"addii"', '"GG"'), list("alarm", 1),
+    list("getenv", '"ZUPARI_SECRET"'), list("input"),
+    list("psplothraw", "[1, 2]", "[1, 2]"), list("plothraw", "[1, 2]", "[1, 2]"),
+    # by way of a function that calls another
+    list("call", "system", list(run)), list("apply", "system", list(run)),
+    list("eval", '"system(\\"echo ran > made\\")"')
+  )
+  for (args in calls) {
+    printed <- utils::capture.output(
+      e <- tryCatch(do.call(pari_call, args), error = identity)
+    )
+    expect_s3_class(e, "zupari_error")
+    expect_no_match(c(conditionMessage(e), printed), "4711")
+  }
+  expect_identical(list.files(all.files = TRUE, no.. = TRUE), "kept")
+  expect_identical(readLines("kept"), "\"SECRET-4711\"")
+  expect_identical(gp("default(secure)"), "1")
+  expect_identical(gp("default(log)"), "0")
+})

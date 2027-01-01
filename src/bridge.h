@@ -20,7 +20,9 @@ typedef enum {
   ZP_NO_MEMORY,
   ZP_NO_VALUE,    /* source text given as a value has none, like a loop */
   ZP_INEXACT,     /* the number is not one of the type asked for */
-  ZP_NOT_NUMBER   /* nor is it a number that could be */
+  ZP_NOT_NUMBER,  /* nor is it a number that could be */
+  ZP_NO_FUNCTION, /* no function that zp_call() can call: zp_error_message() */
+  ZP_BAD_CALL     /* the arguments do not fit the function: the same */
 } zp_status;
 
 typedef enum { ZP_SCALAR, ZP_VECTOR, ZP_MATRIX } zp_form;
@@ -37,7 +39,8 @@ typedef enum {
   ZP_DECIMALS, /* text such as "-1.5e3", with `digits` set */
   ZP_SOURCE,   /* GP source text, evaluated in order */
   ZP_LIST,     /* always a vector */
-  ZP_HANDLE    /* always a scalar */
+  ZP_HANDLE,   /* always a scalar */
+  ZP_MISSING   /* an argument of zp_call() that is left out */
 } zp_kind;
 
 /* A value of the caller's, to be made in PARI: a number, a row vector or a
@@ -101,6 +104,17 @@ zp_status zp_value(const zp_arg *x, void **value);
  * A comparison, == != < <= > >=, sets *answer to 0 or 1 and *value to NULL. */
 zp_status zp_operate(const char *op, const zp_arg *x, int n, void **value,
                      int *answer);
+
+/* Call a GP function by name: one of PARI's, one that GP source text defined, or
+ * a member function, whose name here is "_.disc" for GP's x.disc. PARI's table of
+ * functions decides which arguments there are. *value becomes a handle, or NULL
+ * if the function gives no value. */
+zp_status zp_call(const char *name, const zp_arg *x, int n, void **value);
+
+/* PARI's table of functions: the name and the argument codes of each, or NULL
+ * for a code if GP's compiler knows the function itself. Fills in n of them at
+ * most and returns how many there are. Not an entry. */
+size_t zp_functions(const char **names, const char **codes, size_t n);
 
 /* The shape of a handle's value. A list of GP is a vector here, and what is
  * neither vector nor matrix is a scalar. Not an entry: it runs no PARI code. */

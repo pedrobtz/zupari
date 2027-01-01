@@ -14,7 +14,7 @@ with one sub-issue per stage.
 | 1 | [Vendor PARI](#stage-1--vendor-pari) | full | [#3](https://github.com/pedrobtz/zupari/issues/3) | [#14](https://github.com/pedrobtz/zupari/pull/14) | 2027-01-01 |
 | 2 | [Handles and errors](#stage-2--handles-and-errors) | quick | [#4](https://github.com/pedrobtz/zupari/issues/4) | [#16](https://github.com/pedrobtz/zupari/pull/16) | 2027-01-01 |
 | 3 | [Conversion](#stage-3--conversion) | quick | [#5](https://github.com/pedrobtz/zupari/issues/5) | [#17](https://github.com/pedrobtz/zupari/pull/17) | 2027-01-01 |
-| 4 | [Calling any function](#stage-4--calling-any-function) | quick | [#6](https://github.com/pedrobtz/zupari/issues/6) | | |
+| 4 | [Calling any function](#stage-4--calling-any-function) | quick | [#6](https://github.com/pedrobtz/zupari/issues/6) | @PR@ | 2027-01-01 |
 | 5 | [Interrupts, forks and saving](#stage-5--interrupts-forks-and-saving) | full | [#7](https://github.com/pedrobtz/zupari/issues/7) | | |
 | 6 | [Assurance](#stage-6--assurance) | quick | [#8](https://github.com/pedrobtz/zupari/issues/8) | | |
 | 7 | [Full CI](#stage-7--full-ci) | full | [#9](https://github.com/pedrobtz/zupari/issues/9) | | |
@@ -308,6 +308,7 @@ have an R function of their own.
 - The named `pari_*()` functions the design lists, each with a help page.
 - Text arguments read as GP expressions.
 - `pari_get()` for member functions.
+- `as.pari()`, which converts an R value (maintainer, 2027-01-01).
 - The Get started article and README led by the named functions, evaluated,
   with their output checked.
 
@@ -330,6 +331,22 @@ have an R function of their own.
 - Every signature in the table is either called by a test or listed as
   unsupported, with a reason.
 - The Get started article builds with `eval = TRUE`.
+
+**Deviations.**
+
+- 2027-01-01: the values of OEIS and LMFDB are not in the tarball, for their licences
+  (design §9), so R CMD check skips `test-oeis.R` and `test-lmfdb.R`. They run from a
+  checkout: in `coverage.yaml` and in `devtools::test()`.
+- 2027-01-01: LMFDB began to ask for a browser during the download, so one field of the
+  list and the page with its licence were not fetched. Nothing was done to get past
+  it. Six curves and five fields are in the list.
+- 2027-01-01: 46 of the 252 signatures are unsupported, each with its reason in
+  `tests/testthat/data/signatures-unsupported.tsv`.
+
+**Found here for later stages.**
+
+- Stage 5: `pari_call()` is one more entry that a user can interrupt. It goes through
+  `zp_run()` like the others.
 
 **Design.** [§4](design.md#4-public-r-api-proposed),
 [§9](design.md#9-testing-and-validation).

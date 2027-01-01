@@ -26,10 +26,7 @@ capture_all <- function(code) {
 }
 
 # The package's one way in, and the way back as text.
-to_pari <- function(x) {
-  reply(.Call(zupari_value, check_value(x, NULL), 0L, Cstack_info()), NULL)
-}
-via_pari <- function(x) as.character(to_pari(x))
+via_pari <- function(x) as.character(as.pari(x))
 
 # Random numbers that are the same in every run, without changing the stream.
 local_seed <- function(seed, frame = parent.frame()) {
@@ -60,4 +57,44 @@ exact_gp <- function(x) {
   vapply(parts, function(p) {
     sprintf("%s0x%s%s * 2^(%s - %d)", p[[2]], p[[3]], p[[4]], p[[5]], 4L * nchar(p[[4]]))
   }, "")
+}
+
+# What a call gives, as text: its value, what it prints, or the class of its
+# error. Every call starts from the same random state.
+outcome <- function(code) {
+  pari("setrand(1)")
+  value <- NULL
+  printed <- utils::capture.output(
+    value <- tryCatch(code, error = function(e) class(e)[[1L]])
+  )
+  if (inherits(value, "zupari_gen")) value <- as.character(value)
+  list(value = value, printed = printed)
+}
+
+# The tables of test-call.R. An argument of GP stands between two bars, and an
+# empty one is left out.
+read_signatures <- function(file) {
+  utils::read.delim(
+    testthat::test_path("data", file),
+    quote = "",
+    colClasses = "character"
+  )
+}
+split_arguments <- function(x) {
+  trimws(strsplit(paste0(x, " "), "|", fixed = TRUE)[[1]])
+}
+
+# Published values, whose licence keeps them out of the package tarball. They are
+# there in a checkout, where the coverage job and a developer run the tests.
+read_published <- function(file) {
+  path <- testthat::test_path("published", file)
+  if (!file.exists(path)) testthat::skip("published values are not in the tarball")
+  utils::read.delim(path, comment.char = "#", quote = "", colClasses = "character")
+}
+
+# A real number agrees with a published decimal, but for the last of its digits.
+expect_agrees <- function(x, value, label) {
+  places <- nchar(sub("^[^.]*[.]?", "", value))
+  limit <- sprintf("10^-%d", max(places - 1L, 0L))
+  testthat::expect_true(pari_call("abs", x - value) < limit, info = label)
 }

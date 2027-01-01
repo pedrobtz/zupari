@@ -20,6 +20,9 @@ Evaluates an expression written in GP, PARI's own language, and returns a
 handle to its value. The value stays in PARI.
 }
 \details{
+Use it for GP code. \code{\link[=as.pari]{as.pari()}} converts an R value, and the functions such as
+\code{\link[=pari_factor]{pari_factor()}} and \code{\link[=pari_call]{pari_call()}} take R values and text as they are.
+
 PARI starts on first use. One PARI runs for the whole R session, so a
 variable or a function that one expression defines is there for the next.
 

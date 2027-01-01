@@ -31,7 +31,7 @@ test_that("whole doubles arrive as gmp reads them", {
   x <- trunc(stats::runif(300, -1, 1) * 2^sample(1:53, 300, TRUE))
   x <- x[x != 0]
   expect_identical(
-    vapply(as.list(to_pari(x)), as.character, ""),
+    vapply(as.list(as.pari(x)), as.character, ""),
     as.character(gmp::as.bigz(x))
   )
 })
