@@ -108,7 +108,7 @@ mt_queue_get(struct pari_mt *pt, long *workid, long *pending)
 
 void
 mt_queue_start(struct pari_mt *pt, GEN worker)
-{ return mt_queue_start_lim(pt, worker, 0); }
+{ mt_queue_start_lim(pt, worker, 0); }
 
 void
 mtstate_save(struct pari_mtstate *mt)

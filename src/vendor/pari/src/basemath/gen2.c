@@ -159,7 +159,7 @@ gtolong(GEN x)
 /*                                                                 */
 /*******************************************************************/
 static void
-chk_true_err()
+chk_true_err(void)
 {
   GEN E = pari_err_last();
   switch(err_get_num(E))

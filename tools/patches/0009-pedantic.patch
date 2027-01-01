@@ -1,0 +1,434 @@
+Correct what -Wpedantic and -Wstrict-prototypes report.
+
+A void function may not return the value of a call, a semicolon may not follow
+a function's closing brace, and () declares no prototype. R CMD check turns
+the first two into a WARNING when R is configured with -Wpedantic, as it is on
+Windows and in CRAN's checks with recent compilers.
+
+Test: R CMD check, which fails on a WARNING, in R-CMD-check.yaml.
+
+--- a/src/basemath/ZV.c
++++ b/src/basemath/ZV.c
+@@ -1023,7 +1023,7 @@ ZC_lincomb1_inplace_i(GEN X, GEN Y, GEN v, long n)
+ void
+ ZC_lincomb1_inplace(GEN X, GEN Y, GEN v)
+ {
+-  if (lgefint(v) != 2) return ZC_lincomb1_inplace_i(X, Y, v, lg(X)-1);
++  if (lgefint(v) != 2) { ZC_lincomb1_inplace_i(X, Y, v, lg(X)-1); return; }
+ }
+ void
+ Flc_lincomb1_inplace(GEN X, GEN Y, ulong v, ulong q)
+--- a/src/basemath/base3.c
++++ b/src/basemath/base3.c
+@@ -3023,7 +3023,7 @@ init_zlog_mod(zlog_S *S, GEN bid, GEN mod)
+ void
+ init_zlog(zlog_S *S, GEN bid)
+ {
+-  return init_zlog_mod(S, bid, NULL);
++  init_zlog_mod(S, bid, NULL);
+ }
+ 
+ /* a a t_FRAC/t_INT, reduce mod bid */
+--- a/src/basemath/base5.c
++++ b/src/basemath/base5.c
+@@ -1916,7 +1916,7 @@ decind(GEN nf, GEN p)
+   for (i = 1; i<l; i++)
+     s = 100*s + v[i];
+   return gc_long(av, s);
+-};
++}
+ 
+ static GEN
+ K6_pol(GEN P, GEN D)
+--- a/src/basemath/buch2.c
++++ b/src/basemath/buch2.c
+@@ -1169,7 +1169,7 @@ getfu(GEN nf, GEN *ptA, GEN *ptU, long prec)
+ }
+ 
+ static void
+-err_units() { pari_err_PREC("makeunits [cannot get units, use bnfinit(,1)]"); }
++err_units(void) { pari_err_PREC("makeunits [cannot get units, use bnfinit(,1)]"); }
+ 
+ /* bound for log2 |sigma(u)|, sigma complex embedding, u fundamental unit
+  * attached to bnf_get_logfu */
+@@ -2795,9 +2795,9 @@ static void
+ small_norm(RELCACHE_t *cache, FB_t *F, GEN nf, long Nrelid, long max_fact, long idex, long nbthr, FACT *fact, long j0, ulong mod_p)
+ {
+   if (nbthr==1)
+-    return small_norm_seq(cache, F, nf, Nrelid, max_fact, idex, fact, j0, mod_p);
++    { small_norm_seq(cache, F, nf, Nrelid, max_fact, idex, fact, j0, mod_p); return; }
+   else
+-    return small_norm_par(cache, F, nf, max_fact, idex, nbthr, j0, mod_p);
++    { small_norm_par(cache, F, nf, max_fact, idex, nbthr, j0, mod_p); return; }
+ }
+ 
+ static GEN
+@@ -2906,9 +2906,9 @@ static void
+ rnd_rel(RELCACHE_t *cache, FB_t *F, GEN nf, long max_fact, long nbthr, FACT *fact, ulong mod_p)
+ {
+   if (nbthr==1)
+-    return rnd_rel_seq(cache, F, nf, max_fact, fact, mod_p);
++    { rnd_rel_seq(cache, F, nf, max_fact, fact, mod_p); return; }
+   else
+-    return rnd_rel_par(cache, F, nf, max_fact, mod_p);
++    { rnd_rel_par(cache, F, nf, max_fact, mod_p); return; }
+ }
+ 
+ static GEN
+--- a/src/basemath/gen2.c
++++ b/src/basemath/gen2.c
+@@ -159,7 +159,7 @@ gtolong(GEN x)
+ /*                                                                 */
+ /*******************************************************************/
+ static void
+-chk_true_err()
++chk_true_err(void)
+ {
+   GEN E = pari_err_last();
+   switch(err_get_num(E))
+--- a/src/basemath/hgm.c
++++ b/src/basemath/hgm.c
+@@ -1585,7 +1585,7 @@ ok_part(GEN v, GEN W)
+   return 1;
+ }
+ static GEN
+-mkphi()
++mkphi(void)
+ {
+   GEN W = const_vec(20, NULL);
+   gel(W,1) = mkvecsmall2(1,2);
+--- a/src/basemath/hnf_snf.c
++++ b/src/basemath/hnf_snf.c
+@@ -1605,7 +1605,7 @@ addmulzii(GEN *x, GEN y, GEN z)
+   lz = lgefint(z);
+   av = avma; (void)new_chunk(lx+ly+lz); /*HACK*/
+   t = mulii(z, y);
+-  set_avma(av); return addzi(x,t);
++  set_avma(av); addzi(x,t);
+ }
+ 
+ static void
+@@ -1618,7 +1618,7 @@ ZC_lincomb1z_i(GEN X, GEN Y, GEN v, long n)
+ static void
+ ZC_lincomb1z(GEN X, GEN Y, GEN v)
+ {
+-  if (lgefint(v) != 2) return ZC_lincomb1z_i(X, Y, v, lg(X)-1);
++  if (lgefint(v) != 2) { ZC_lincomb1z_i(X, Y, v, lg(X)-1); return; }
+ }
+ 
+ static void
+--- a/src/basemath/lll.c
++++ b/src/basemath/lll.c
+@@ -566,7 +566,7 @@ submulzu2n(GEN *x, GEN y, ulong u, long e)
+   av = avma;
+   (void)new_chunk(3+ly+lgefint(*x)+nbits2lg(e)); /* HACK */
+   y = shifti(mului(u,y), e);
+-  set_avma(av); return subzi(x, y);
++  set_avma(av); subzi(x, y);
+ }
+ 
+ /* x + u*y * 2^e */
+@@ -592,7 +592,7 @@ addmulzu2n(GEN *x, GEN y, ulong u, long e)
+   av = avma;
+   (void)new_chunk(3+ly+lgefint(*x)+nbits2lg(e)); /* HACK */
+   y = shifti(mului(u,y), e);
+-  set_avma(av); return addzi(x, y);
++  set_avma(av); addzi(x, y);
+ }
+ 
+ /* n < 10; (void)gc_all supporting &NULL arguments. Maybe rename and export ? */
+--- a/src/basemath/mftrace.c
++++ b/src/basemath/mftrace.c
+@@ -620,7 +620,7 @@ mfcharGL(GEN G, GEN L)
+   return mkvec4(G, L, o, polcyclo(ord,vt));
+ }
+ static GEN
+-mfchartrivial()
++mfchartrivial(void)
+ { return mfcharGL(znstar0(gen_1,1), cgetg(1,t_COL)); }
+ /* convert a generic character into an 'mfchar' */
+ static GEN
+@@ -1687,7 +1687,7 @@ mfcoef(GEN F, long n)
+ }
+ 
+ static GEN
+-paramconst() { return tagparams(t_MF_CONST, mkNK(1,0,mfchartrivial())); }
++paramconst(void) { return tagparams(t_MF_CONST, mkNK(1,0,mfchartrivial())); }
+ static GEN
+ mftrivial(void) { retmkvec2(paramconst(), cgetg(1,t_VEC)); }
+ static GEN
+--- a/src/basemath/modsym.c
++++ b/src/basemath/modsym.c
+@@ -1403,11 +1403,11 @@ indices_backward(GEN W, GEN C)
+ 
+ /*[0,-1;1,-1]*/
+ static GEN
+-mkTAU()
++mkTAU(void)
+ { retmkmat22(gen_0,gen_m1, gen_1,gen_m1); }
+ /* S */
+ static GEN
+-mkS()
++mkS(void)
+ { retmkmat22(gen_0,gen_1, gen_m1,gen_0); }
+ /* N = integer > 1. Returns data describing Delta_0 = Z[P^1(Q)]_0 seen as
+  * a Gamma_0(N) - module. */
+@@ -4107,7 +4107,7 @@ mspadicint_RgXlog(GEN P, GEN vlog)
+   GEN s = gmul(gel(P,2), gel(vlog,1));
+   for (i = 1; i <= d; i++) s = gadd(s, gmul(gel(P,i+2), gel(vlog,i+1)));
+   return s;
+-};
++}
+ 
+ /* oms from mspadicmoments */
+ GEN
+@@ -4606,7 +4606,7 @@ Ast2v(GEN Ast)
+     if (Ast[k] != k) gel(v,Ast[k]) = (GEN)stack_sprintf("$%ld^*$", j);
+   }
+   return v;
+-};
++}
+ 
+ static void
+ decorate(pari_str *s, GEN g, GEN arc, double high)
+@@ -5180,7 +5180,7 @@ evalcap(GEN co, GEN fg, GEN a)
+   if (co_get_BD(co)) z = gmul(co_get_BD(co),z);
+   z = gc_upto(av, gdivgs(z, -k * (k-1)));
+   return RgX_Rg_mul(P, z);
+-};
++}
+ 
+ /* eval N g^(-1) * Psi(f) on g{oo,0}, fg = f|g */
+ static GEN
+@@ -5246,7 +5246,7 @@ evalhull(GEN co, GEN f, GEN r)
+     res = gsub(res, act(gsub(evalcup(co,ft), evalcap(co,ft,a)), t, co_get_k(co)));
+   }
+   return res;
+-};
++}
+ 
+ /* evaluate N * cocycle at g in Gamma_0(N), f Gamma_0(N)-invariant */
+ static GEN
+@@ -5294,7 +5294,7 @@ eisCocycle(GEN co, GEN D, GEN f)
+     gel(VG, j++) = mkvec3(d, s, c);
+   }
+   setlg(VG, j); return VG;
+-};
++}
+ 
+ /* F=modular symbol, Eis = cocycle attached to f invariant function
+  * by Gamma_0(N); CD = binomial_init(k-2) */
+@@ -5311,7 +5311,7 @@ eispetersson(GEN M, GEN F, GEN Eis, GEN CD)
+     res = gadd(res, d == 1? z: gdivgu(z,d));
+   }
+   return gc_upto(av, gdiv(simplify_shallow(res), gel(CD,2)));
+-};
++}
+ 
+ /*vB[j][i] = {i/N} */
+ static GEN
+--- a/src/basemath/mpqs.c
++++ b/src/basemath/mpqs.c
+@@ -1609,7 +1609,7 @@ mpqs_solve_linear_system(mpqs_handle_t *h, hashtable *frel)
+ /**               MAIN ENTRY POINT AND DRIVER ROUTINE               **/
+ /*********************************************************************/
+ static void
+-toolarge()
++toolarge(void)
+ { pari_warn(warner, "MPQS: number too big to be factored with MPQS,\n\tgiving up"); }
+ 
+ static void
+--- a/src/basemath/nflist.c
++++ b/src/basemath/nflist.c
+@@ -1681,13 +1681,13 @@ makeV4vec(GEN X, GEN Xinf, GEN field, long s)
+ /*                                 D4                                 */
+ /**********************************************************************/
+ static GEN
+-archD40() { return mkvec(cgetg(1, t_VECSMALL)); }
++archD40(void) { return mkvec(cgetg(1, t_VECSMALL)); }
+ 
+ static GEN
+-archD41() { return mkvec2(mkvecsmall(2), mkvecsmall(1)); }
++archD41(void) { return mkvec2(mkvecsmall(2), mkvecsmall(1)); }
+ 
+ static GEN
+-archD42() { return mkvec(mkvecsmall2(1, 2)); }
++archD42(void) { return mkvec(mkvecsmall2(1, 2)); }
+ 
+ static GEN
+ getarchD4(long s)
+@@ -2488,7 +2488,7 @@ C5prim(GEN nf, GEN pr5, GEN z, GEN eps, GEN b)
+ }
+ 
+ static GEN
+-C5bnf()
++C5bnf(void)
+ {
+   GEN bnf = Buchall(polcyclo(5,1), nf_FORCE, MEDDEFAULTPREC), nf = bnf_get_nf(bnf);
+   GEN aut = poltobasis(nf, pol_xn(2, 1));
+@@ -4262,21 +4262,21 @@ makeS46Mvec(GEN X, GEN Xinf, GEN field, long s)
+ /*                                  A462                                */
+ /************************************************************************/
+ static GEN
+-arch0() { return mkvec(mkvec3(gen_0, gen_0, gen_0)); }
++arch0(void) { return mkvec(mkvec3(gen_0, gen_0, gen_0)); }
+ static GEN
+-arch1g() { return mkvec(mkvec3(gen_1, gen_0, gen_0)); }
++arch1g(void) { return mkvec(mkvec3(gen_1, gen_0, gen_0)); }
+ static GEN
+-arch1() { return mkvec3(mkvec3(gen_1, gen_0, gen_0),
++arch1(void) { return mkvec3(mkvec3(gen_1, gen_0, gen_0),
+                         mkvec3(gen_0, gen_1, gen_0),
+                         mkvec3(gen_0, gen_0, gen_1)); }
+ static GEN
+-arch2g() { return mkvec(mkvec3(gen_0, gen_1, gen_1)); }
++arch2g(void) { return mkvec(mkvec3(gen_0, gen_1, gen_1)); }
+ static GEN
+-arch2() { return mkvec3(mkvec3(gen_0, gen_1, gen_1),
++arch2(void) { return mkvec3(mkvec3(gen_0, gen_1, gen_1),
+                         mkvec3(gen_1, gen_0, gen_1),
+                         mkvec3(gen_1, gen_1, gen_0)); }
+ static GEN
+-arch3() { return mkvec(mkvec3(gen_1, gen_1, gen_1)); }
++arch3(void) { return mkvec(mkvec3(gen_1, gen_1, gen_1)); }
+ 
+ static GEN
+ archA462(long s)
+--- a/src/basemath/subfield.c
++++ b/src/basemath/subfield.c
+@@ -1518,7 +1518,7 @@ heap_climb(GEN* H, long i)
+   if (cmp_universal(gel(*H,i),gel(*H,j)) > 0)
+   {
+     swap(gel(*H,i), gel(*H,j));
+-    return heap_climb(H,j);
++    { heap_climb(H,j); return; }
+   }
+ }
+ 
+@@ -1535,7 +1535,7 @@ heap_push(GEN* H, long *len, GEN x)
+   }
+   (*len)++;
+   gel(*H,*len) = x;
+-  return heap_climb(H,*len);
++  heap_climb(H,*len);
+ }
+ 
+ static void
+@@ -1548,7 +1548,7 @@ heap_descend(GEN* H, long len, long i)
+   if (j<=len && cmp_universal(gel(*H,j),gel(*H,maxi))>0) maxi = j;
+   if (maxi == i) return;
+   swap(gel(*H,i), gel(*H,maxi));
+-  return heap_descend(H,len,maxi);
++  heap_descend(H,len,maxi);
+ }
+ 
+ static void
+@@ -1557,8 +1557,8 @@ heap_pop(GEN *H, long *len, GEN* top)
+   *top = gel(*H,1);
+   gel(*H,1) = gel(*H,*len);
+   (*len)--;
+-  return heap_descend(H,*len,1);
+-};
++  heap_descend(H,*len,1);
++}
+ 
+ static GEN
+ nfsubfields_fa(GEN nf, long d, long fl)
+--- a/src/language/forprime.c
++++ b/src/language/forprime.c
+@@ -1066,7 +1066,7 @@ forprimestep(GEN a, GEN b, GEN q, GEN code)
+   pop_lex(1); set_avma(av);
+ }
+ void
+-forprime(GEN a, GEN b, GEN code) { return forprimestep(a,b,NULL,code); }
++forprime(GEN a, GEN b, GEN code) { forprimestep(a,b,NULL,code); }
+ 
+ int
+ forcomposite_init(forcomposite_t *C, GEN a, GEN b)
+--- a/src/language/sumiter.c
++++ b/src/language/sumiter.c
+@@ -454,9 +454,9 @@ _fordiv(GEN a, GEN code, GEN (*D)(GEN))
+   pop_lex(1); set_avma(av);
+ }
+ void
+-fordiv(GEN a, GEN code) { return _fordiv(a, code, &divisors); }
++fordiv(GEN a, GEN code) { _fordiv(a, code, &divisors); }
+ void
+-fordivfactored(GEN a, GEN code) { return _fordiv(a, code, &divisors_factored); }
++fordivfactored(GEN a, GEN code) { _fordiv(a, code, &divisors_factored); }
+ 
+ /* Embedded for loops:
+  *   fl = 0: execute ch (a), where a = (ai) runs through all n-uplets in
+--- a/src/modules/algebras.c
++++ b/src/modules/algebras.c
+@@ -1830,7 +1830,7 @@ algnewprec_shallow(GEN al, long prec)
+   al2 = shallowcopy(al);
+   gel(al2,1) = rnfnewprec_shallow(gel(al2,1), prec);
+   return al2;
+-};
++}
+ 
+ GEN
+ algnewprec(GEN al, long prec)
+@@ -2915,10 +2915,10 @@ CC_to_HC(GEN w)
+ }
+ /* M_{k,n}(H) -> M_{2k,n}(C) */
+ static GEN
+-HM_to_CM(GEN x) pari_APPLY_same(HC_to_CC(gel(x,i)));
++HM_to_CM(GEN x) pari_APPLY_same(HC_to_CC(gel(x,i)))
+ /* M_{2k,n}(C) -> M_{k,n}(H) */
+ static GEN
+-CM_to_HM(GEN x) pari_APPLY_same(CC_to_HC(gel(x,i)));
++CM_to_HM(GEN x) pari_APPLY_same(CC_to_HC(gel(x,i)))
+ /*  x^(-1)*y, NULL if no solution */
+ static GEN
+ H_divl_i(GEN x, GEN y)
+@@ -5014,7 +5014,7 @@ alg_quatramif(GEN nf, GEN Lpr, GEN hi, long var, long flag)
+ 
+ /* return a structure representing the algebra of real numbers */
+ static GEN
+-mk_R()
++mk_R(void)
+ {
+   pari_sp av = avma;
+   GEN al;
+@@ -5030,7 +5030,7 @@ mk_R()
+ }
+ /* return a structure representing the algebra of complex numbers */
+ static GEN
+-mk_C()
++mk_C(void)
+ {
+   pari_sp av = avma;
+   GEN al, I;
+@@ -5050,7 +5050,7 @@ mk_C()
+ }
+ /* return a structure representing the Hamilton quaternion algebra */
+ static GEN
+-mk_H()
++mk_H(void)
+ {
+   pari_sp av = avma;
+   GEN al, I;
+--- a/src/modules/forsubset.c
++++ b/src/modules/forsubset.c
+@@ -84,7 +84,7 @@ forsubset_init(forsubset_t *T, GEN nk)
+       {
+         GEN n = gel(nk,1), k = gel(nk,2);
+         if (typ(n) == t_INT && typ(k) == t_INT)
+-          return forksubset_init(T, itos(n),itos(k));
++          { forksubset_init(T, itos(n),itos(k)); return; }
+       }
+     default:
+       pari_err_TYPE("forsubset", nk);
+--- a/src/mt/mt.c
++++ b/src/mt/mt.c
+@@ -108,7 +108,7 @@ mt_queue_get(struct pari_mt *pt, long *workid, long *pending)
+ 
+ void
+ mt_queue_start(struct pari_mt *pt, GEN worker)
+-{ return mt_queue_start_lim(pt, worker, 0); }
++{ mt_queue_start_lim(pt, worker, 0); }
+ 
+ void
+ mtstate_save(struct pari_mtstate *mt)

@@ -1066,7 +1066,7 @@ forprimestep(GEN a, GEN b, GEN q, GEN code)
   pop_lex(1); set_avma(av);
 }
 void
-forprime(GEN a, GEN b, GEN code) { return forprimestep(a,b,NULL,code); }
+forprime(GEN a, GEN b, GEN code) { forprimestep(a,b,NULL,code); }
 
 int
 forcomposite_init(forcomposite_t *C, GEN a, GEN b)

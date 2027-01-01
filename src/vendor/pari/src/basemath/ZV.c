@@ -1023,7 +1023,7 @@ ZC_lincomb1_inplace_i(GEN X, GEN Y, GEN v, long n)
 void
 ZC_lincomb1_inplace(GEN X, GEN Y, GEN v)
 {
-  if (lgefint(v) != 2) return ZC_lincomb1_inplace_i(X, Y, v, lg(X)-1);
+  if (lgefint(v) != 2) { ZC_lincomb1_inplace_i(X, Y, v, lg(X)-1); return; }
 }
 void
 Flc_lincomb1_inplace(GEN X, GEN Y, ulong v, ulong q)

@@ -1916,7 +1916,7 @@ decind(GEN nf, GEN p)
   for (i = 1; i<l; i++)
     s = 100*s + v[i];
   return gc_long(av, s);
-};
+}
 
 static GEN
 K6_pol(GEN P, GEN D)

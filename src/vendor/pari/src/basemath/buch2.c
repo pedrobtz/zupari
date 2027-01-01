@@ -1169,7 +1169,7 @@ getfu(GEN nf, GEN *ptA, GEN *ptU, long prec)
 }
 
 static void
-err_units() { pari_err_PREC("makeunits [cannot get units, use bnfinit(,1)]"); }
+err_units(void) { pari_err_PREC("makeunits [cannot get units, use bnfinit(,1)]"); }
 
 /* bound for log2 |sigma(u)|, sigma complex embedding, u fundamental unit
  * attached to bnf_get_logfu */
@@ -2795,9 +2795,9 @@ static void
 small_norm(RELCACHE_t *cache, FB_t *F, GEN nf, long Nrelid, long max_fact, long idex, long nbthr, FACT *fact, long j0, ulong mod_p)
 {
   if (nbthr==1)
-    return small_norm_seq(cache, F, nf, Nrelid, max_fact, idex, fact, j0, mod_p);
+    { small_norm_seq(cache, F, nf, Nrelid, max_fact, idex, fact, j0, mod_p); return; }
   else
-    return small_norm_par(cache, F, nf, max_fact, idex, nbthr, j0, mod_p);
+    { small_norm_par(cache, F, nf, max_fact, idex, nbthr, j0, mod_p); return; }
 }
 
 static GEN
@@ -2906,9 +2906,9 @@ static void
 rnd_rel(RELCACHE_t *cache, FB_t *F, GEN nf, long max_fact, long nbthr, FACT *fact, ulong mod_p)
 {
   if (nbthr==1)
-    return rnd_rel_seq(cache, F, nf, max_fact, fact, mod_p);
+    { rnd_rel_seq(cache, F, nf, max_fact, fact, mod_p); return; }
   else
-    return rnd_rel_par(cache, F, nf, max_fact, mod_p);
+    { rnd_rel_par(cache, F, nf, max_fact, mod_p); return; }
 }
 
 static GEN

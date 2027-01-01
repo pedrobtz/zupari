@@ -1681,13 +1681,13 @@ makeV4vec(GEN X, GEN Xinf, GEN field, long s)
 /*                                 D4                                 */
 /**********************************************************************/
 static GEN
-archD40() { return mkvec(cgetg(1, t_VECSMALL)); }
+archD40(void) { return mkvec(cgetg(1, t_VECSMALL)); }
 
 static GEN
-archD41() { return mkvec2(mkvecsmall(2), mkvecsmall(1)); }
+archD41(void) { return mkvec2(mkvecsmall(2), mkvecsmall(1)); }
 
 static GEN
-archD42() { return mkvec(mkvecsmall2(1, 2)); }
+archD42(void) { return mkvec(mkvecsmall2(1, 2)); }
 
 static GEN
 getarchD4(long s)
@@ -2488,7 +2488,7 @@ C5prim(GEN nf, GEN pr5, GEN z, GEN eps, GEN b)
 }
 
 static GEN
-C5bnf()
+C5bnf(void)
 {
   GEN bnf = Buchall(polcyclo(5,1), nf_FORCE, MEDDEFAULTPREC), nf = bnf_get_nf(bnf);
   GEN aut = poltobasis(nf, pol_xn(2, 1));
@@ -4262,21 +4262,21 @@ makeS46Mvec(GEN X, GEN Xinf, GEN field, long s)
 /*                                  A462                                */
 /************************************************************************/
 static GEN
-arch0() { return mkvec(mkvec3(gen_0, gen_0, gen_0)); }
+arch0(void) { return mkvec(mkvec3(gen_0, gen_0, gen_0)); }
 static GEN
-arch1g() { return mkvec(mkvec3(gen_1, gen_0, gen_0)); }
+arch1g(void) { return mkvec(mkvec3(gen_1, gen_0, gen_0)); }
 static GEN
-arch1() { return mkvec3(mkvec3(gen_1, gen_0, gen_0),
+arch1(void) { return mkvec3(mkvec3(gen_1, gen_0, gen_0),
                         mkvec3(gen_0, gen_1, gen_0),
                         mkvec3(gen_0, gen_0, gen_1)); }
 static GEN
-arch2g() { return mkvec(mkvec3(gen_0, gen_1, gen_1)); }
+arch2g(void) { return mkvec(mkvec3(gen_0, gen_1, gen_1)); }
 static GEN
-arch2() { return mkvec3(mkvec3(gen_0, gen_1, gen_1),
+arch2(void) { return mkvec3(mkvec3(gen_0, gen_1, gen_1),
                         mkvec3(gen_1, gen_0, gen_1),
                         mkvec3(gen_1, gen_1, gen_0)); }
 static GEN
-arch3() { return mkvec(mkvec3(gen_1, gen_1, gen_1)); }
+arch3(void) { return mkvec(mkvec3(gen_1, gen_1, gen_1)); }
 
 static GEN
 archA462(long s)

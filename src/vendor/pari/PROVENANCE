@@ -102,3 +102,25 @@ Patches, in the order applied:
 
   Test: the replay of upstream's "ispower" under AddressSanitizer.
 
+
+0009-pedantic.patch
+  Correct what -Wpedantic and -Wstrict-prototypes report.
+
+  A void function may not return the value of a call, a semicolon may not follow
+  a function's closing brace, and () declares no prototype. R CMD check turns
+  the first two into a WARNING when R is configured with -Wpedantic, as it is on
+  Windows and in CRAN's checks with recent compilers.
+
+  Test: R CMD check, which fails on a WARNING, in R-CMD-check.yaml.
+
+
+0010-stack-check-by-frame.patch
+  Measure the C stack by the frame's address, not by a local variable's.
+
+  AddressSanitizer on Linux keeps local variables in heap memory, to find uses
+  after return. The address of one then says nothing about the stack: PARI's
+  check for deep recursion never fired, and endless recursion in GP was a
+  segmentation fault instead of an error. The bridge measures the same way.
+
+  Test: selftest "endless recursion" under AddressSanitizer on Linux.
+

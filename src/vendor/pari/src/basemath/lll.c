@@ -566,7 +566,7 @@ submulzu2n(GEN *x, GEN y, ulong u, long e)
   av = avma;
   (void)new_chunk(3+ly+lgefint(*x)+nbits2lg(e)); /* HACK */
   y = shifti(mului(u,y), e);
-  set_avma(av); return subzi(x, y);
+  set_avma(av); subzi(x, y);
 }
 
 /* x + u*y * 2^e */
@@ -592,7 +592,7 @@ addmulzu2n(GEN *x, GEN y, ulong u, long e)
   av = avma;
   (void)new_chunk(3+ly+lgefint(*x)+nbits2lg(e)); /* HACK */
   y = shifti(mului(u,y), e);
-  set_avma(av); return addzi(x, y);
+  set_avma(av); addzi(x, y);
 }
 
 /* n < 10; (void)gc_all supporting &NULL arguments. Maybe rename and export ? */

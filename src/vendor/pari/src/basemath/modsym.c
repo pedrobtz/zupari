@@ -1403,11 +1403,11 @@ indices_backward(GEN W, GEN C)
 
 /*[0,-1;1,-1]*/
 static GEN
-mkTAU()
+mkTAU(void)
 { retmkmat22(gen_0,gen_m1, gen_1,gen_m1); }
 /* S */
 static GEN
-mkS()
+mkS(void)
 { retmkmat22(gen_0,gen_1, gen_m1,gen_0); }
 /* N = integer > 1. Returns data describing Delta_0 = Z[P^1(Q)]_0 seen as
  * a Gamma_0(N) - module. */
@@ -4107,7 +4107,7 @@ mspadicint_RgXlog(GEN P, GEN vlog)
   GEN s = gmul(gel(P,2), gel(vlog,1));
   for (i = 1; i <= d; i++) s = gadd(s, gmul(gel(P,i+2), gel(vlog,i+1)));
   return s;
-};
+}
 
 /* oms from mspadicmoments */
 GEN
@@ -4606,7 +4606,7 @@ Ast2v(GEN Ast)
     if (Ast[k] != k) gel(v,Ast[k]) = (GEN)stack_sprintf("$%ld^*$", j);
   }
   return v;
-};
+}
 
 static void
 decorate(pari_str *s, GEN g, GEN arc, double high)
@@ -5180,7 +5180,7 @@ evalcap(GEN co, GEN fg, GEN a)
   if (co_get_BD(co)) z = gmul(co_get_BD(co),z);
   z = gc_upto(av, gdivgs(z, -k * (k-1)));
   return RgX_Rg_mul(P, z);
-};
+}
 
 /* eval N g^(-1) * Psi(f) on g{oo,0}, fg = f|g */
 static GEN
@@ -5246,7 +5246,7 @@ evalhull(GEN co, GEN f, GEN r)
     res = gsub(res, act(gsub(evalcup(co,ft), evalcap(co,ft,a)), t, co_get_k(co)));
   }
   return res;
-};
+}
 
 /* evaluate N * cocycle at g in Gamma_0(N), f Gamma_0(N)-invariant */
 static GEN
@@ -5294,7 +5294,7 @@ eisCocycle(GEN co, GEN D, GEN f)
     gel(VG, j++) = mkvec3(d, s, c);
   }
   setlg(VG, j); return VG;
-};
+}
 
 /* F=modular symbol, Eis = cocycle attached to f invariant function
  * by Gamma_0(N); CD = binomial_init(k-2) */
@@ -5311,7 +5311,7 @@ eispetersson(GEN M, GEN F, GEN Eis, GEN CD)
     res = gadd(res, d == 1? z: gdivgu(z,d));
   }
   return gc_upto(av, gdiv(simplify_shallow(res), gel(CD,2)));
-};
+}
 
 /*vB[j][i] = {i/N} */
 static GEN

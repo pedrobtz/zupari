@@ -9,6 +9,11 @@
 #include "pari.h"
 #include "paripriv.h"
 
+/* malloc() fails for an absurd size, as it does without AddressSanitizer. */
+const char *__asan_default_options(void);
+const char *
+__asan_default_options(void) { return "allocator_may_return_null=1"; }
+
 static int failures = 0;
 
 static void

@@ -3023,7 +3023,7 @@ init_zlog_mod(zlog_S *S, GEN bid, GEN mod)
 void
 init_zlog(zlog_S *S, GEN bid)
 {
-  return init_zlog_mod(S, bid, NULL);
+  init_zlog_mod(S, bid, NULL);
 }
 
 /* a a t_FRAC/t_INT, reduce mod bid */

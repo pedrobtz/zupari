@@ -84,7 +84,7 @@ forsubset_init(forsubset_t *T, GEN nk)
       {
         GEN n = gel(nk,1), k = gel(nk,2);
         if (typ(n) == t_INT && typ(k) == t_INT)
-          return forksubset_init(T, itos(n),itos(k));
+          { forksubset_init(T, itos(n),itos(k)); return; }
       }
     default:
       pari_err_TYPE("forsubset", nk);

@@ -1585,7 +1585,7 @@ ok_part(GEN v, GEN W)
   return 1;
 }
 static GEN
-mkphi()
+mkphi(void)
 {
   GEN W = const_vec(20, NULL);
   gel(W,1) = mkvecsmall2(1,2);

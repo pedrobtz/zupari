@@ -763,6 +763,7 @@ get_next_label(const char *s, int member, char **next_fun)
   /* e.g. (x->1/x)(0) instead of (x)->1/x */
   if (t[0] == '-' && t[1] == '>') return NULL;
   next_label = (char*)pari_malloc(t - s + 32);
+  if (!next_label) return NULL; /* never: lets GCC see that it is not NULL */
   snprintf(next_label, t - s + 32, "in %sfunction ", member? "member ": "");
   u = *next_fun = next_label + strlen(next_label);
   v = s;
@@ -885,8 +886,13 @@ closure_eval(GEN C)
   long j, nbmvar=0, nblvar=0, nblock=0;
   long pc, t;
 #ifdef STACK_CHECK
+#ifdef __GNUC__
+  void *stacktop = __builtin_frame_address(0);
+#else
   GEN stackelt;
-  if (PARI_stack_limit && (void*) &stackelt <= PARI_stack_limit)
+  void *stacktop = (void*)&stackelt;
+#endif
+  if (PARI_stack_limit && stacktop <= PARI_stack_limit)
     pari_err(e_MISC, "deep recursion");
 #endif
   t = trace_push(0, C);

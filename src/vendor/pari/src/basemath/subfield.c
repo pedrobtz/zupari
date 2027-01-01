@@ -1518,7 +1518,7 @@ heap_climb(GEN* H, long i)
   if (cmp_universal(gel(*H,i),gel(*H,j)) > 0)
   {
     swap(gel(*H,i), gel(*H,j));
-    return heap_climb(H,j);
+    { heap_climb(H,j); return; }
   }
 }
 
@@ -1535,7 +1535,7 @@ heap_push(GEN* H, long *len, GEN x)
   }
   (*len)++;
   gel(*H,*len) = x;
-  return heap_climb(H,*len);
+  heap_climb(H,*len);
 }
 
 static void
@@ -1548,7 +1548,7 @@ heap_descend(GEN* H, long len, long i)
   if (j<=len && cmp_universal(gel(*H,j),gel(*H,maxi))>0) maxi = j;
   if (maxi == i) return;
   swap(gel(*H,i), gel(*H,maxi));
-  return heap_descend(H,len,maxi);
+  heap_descend(H,len,maxi);
 }
 
 static void
@@ -1557,8 +1557,8 @@ heap_pop(GEN *H, long *len, GEN* top)
   *top = gel(*H,1);
   gel(*H,1) = gel(*H,*len);
   (*len)--;
-  return heap_descend(H,*len,1);
-};
+  heap_descend(H,*len,1);
+}
 
 static GEN
 nfsubfields_fa(GEN nf, long d, long fl)

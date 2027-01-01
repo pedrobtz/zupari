@@ -1,0 +1,26 @@
+Measure the C stack by the frame's address, not by a local variable's.
+
+AddressSanitizer on Linux keeps local variables in heap memory, to find uses
+after return. The address of one then says nothing about the stack: PARI's
+check for deep recursion never fired, and endless recursion in GP was a
+segmentation fault instead of an error. The bridge measures the same way.
+
+Test: selftest "endless recursion" under AddressSanitizer on Linux.
+
+--- a/src/language/eval.c
++++ b/src/language/eval.c
+@@ -886,8 +886,13 @@ closure_eval(GEN C)
+   long j, nbmvar=0, nblvar=0, nblock=0;
+   long pc, t;
+ #ifdef STACK_CHECK
++#ifdef __GNUC__
++  void *stacktop = __builtin_frame_address(0);
++#else
+   GEN stackelt;
+-  if (PARI_stack_limit && (void*) &stackelt <= PARI_stack_limit)
++  void *stacktop = (void*)&stackelt;
++#endif
++  if (PARI_stack_limit && stacktop <= PARI_stack_limit)
+     pari_err(e_MISC, "deep recursion");
+ #endif
+   t = trace_push(0, C);

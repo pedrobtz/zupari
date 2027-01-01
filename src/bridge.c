@@ -94,7 +94,11 @@ zp_run(void (*body)(void *), void *data)
   active = 1;
   clear();
   /* PARI refuses to recurse past a limit measured from here. */
+#ifdef __GNUC__
+  pari_stackcheck_init(__builtin_frame_address(0));
+#else
   pari_stackcheck_init(&jumped);
+#endif
   gp_context_save(&saved);
   jumped = sigsetjmp(env, 0);
   if (phase == 0)

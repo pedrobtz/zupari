@@ -1609,7 +1609,7 @@ mpqs_solve_linear_system(mpqs_handle_t *h, hashtable *frel)
 /**               MAIN ENTRY POINT AND DRIVER ROUTINE               **/
 /*********************************************************************/
 static void
-toolarge()
+toolarge(void)
 { pari_warn(warner, "MPQS: number too big to be factored with MPQS,\n\tgiving up"); }
 
 static void

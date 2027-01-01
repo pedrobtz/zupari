@@ -23,10 +23,11 @@ each finding. A patch states its reason and its test at the top of its file;
 | loops that cannot be interrupted | Unix handlers interrupt any loop outside a blocked section; Windows checks a flag in `new_chunk()` | Stage 5 |
 | unchecked `malloc` | none: every one is checked or goes through `pari_malloc()`. Two `strdup()` in `mingw.c` give the data directory, where `NULL` means none | nothing to do |
 | out-of-memory | `pari_malloc()` raises `e_MEM`, caught like any error | Stage 2 fails each allocation in turn |
-| memory leaked by an error | buffers of a parse that failed are freed by `gp_context_restore()`; other `malloc`ed scratch is not proved free | Stage 2, `alloc-failure` and valgrind |
+| memory leaked by an error | buffers of a parse that failed are freed by `gp_context_restore()`; other `malloc`ed scratch is not proved free. Live blocks are held by a pointer to their middle, which valgrind calls "possibly lost" | `tools/ci/valgrind.supp` names the two made at start-up. Stage 2, `alloc-failure` and valgrind |
 | reads out of bounds | one word past the end of an integer in FFT multiplication | 0008; the replay under AddressSanitizer |
-| undefined behaviour | none reported over the whole replay. Functions called through a pointer of another type are PARI's design, checked only by clang's `function` check, which `platforms` (GCC) does not have | the replay under UBSan |
-| C stack | PARI refuses to recurse past a limit it measures from `getrlimit()` at each entry. It does not know how much R has used | selftest "endless recursion"; Stage 2 sets it from R's own limit |
+| undefined behaviour | none reported over the whole replay, but for one thing: GP's interpreter calls functions through pointers of another type, `long` in place of `GEN`. That is PARI's design, for about 1,400 functions, and works wherever both have the size of a pointer and are passed alike, which R's platforms all do | the replay under UBSan. `tools/ci/ubsan.supp` suppresses clang's `function` check in PARI and nothing else |
+| compiler warnings | `-Wpedantic` and `-Wstrict-prototypes` | 0009; `R CMD check` |
+| C stack | PARI refuses to recurse past a limit it measures from `getrlimit()` at each entry. It does not know how much R has used | 0010, for the measure itself; selftest "endless recursion"; Stage 2 sets it from R's own limit |
 | PARI stack | `mmap` on Unix. On Windows the whole of `stack_max` is allocated at once | Stage 2, with `stack_max` |
 | reading and writing files | `read()`, `readvec()`, `readstr()`, `readbin()`, `write()`, `writebin()`, `fileopen()`, the log file, plots exported through a temporary file | Stage 2 closes them, by `secure` and by patch |
 | home directories | `~` and `~user` in a file name ask the password database | Stage 2, with files |

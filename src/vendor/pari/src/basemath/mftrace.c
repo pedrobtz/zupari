@@ -620,7 +620,7 @@ mfcharGL(GEN G, GEN L)
   return mkvec4(G, L, o, polcyclo(ord,vt));
 }
 static GEN
-mfchartrivial()
+mfchartrivial(void)
 { return mfcharGL(znstar0(gen_1,1), cgetg(1,t_COL)); }
 /* convert a generic character into an 'mfchar' */
 static GEN
@@ -1687,7 +1687,7 @@ mfcoef(GEN F, long n)
 }
 
 static GEN
-paramconst() { return tagparams(t_MF_CONST, mkNK(1,0,mfchartrivial())); }
+paramconst(void) { return tagparams(t_MF_CONST, mkNK(1,0,mfchartrivial())); }
 static GEN
 mftrivial(void) { retmkvec2(paramconst(), cgetg(1,t_VEC)); }
 static GEN

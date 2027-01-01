@@ -1830,7 +1830,7 @@ algnewprec_shallow(GEN al, long prec)
   al2 = shallowcopy(al);
   gel(al2,1) = rnfnewprec_shallow(gel(al2,1), prec);
   return al2;
-};
+}
 
 GEN
 algnewprec(GEN al, long prec)
@@ -2915,10 +2915,10 @@ CC_to_HC(GEN w)
 }
 /* M_{k,n}(H) -> M_{2k,n}(C) */
 static GEN
-HM_to_CM(GEN x) pari_APPLY_same(HC_to_CC(gel(x,i)));
+HM_to_CM(GEN x) pari_APPLY_same(HC_to_CC(gel(x,i)))
 /* M_{2k,n}(C) -> M_{k,n}(H) */
 static GEN
-CM_to_HM(GEN x) pari_APPLY_same(CC_to_HC(gel(x,i)));
+CM_to_HM(GEN x) pari_APPLY_same(CC_to_HC(gel(x,i)))
 /*  x^(-1)*y, NULL if no solution */
 static GEN
 H_divl_i(GEN x, GEN y)
@@ -5014,7 +5014,7 @@ alg_quatramif(GEN nf, GEN Lpr, GEN hi, long var, long flag)
 
 /* return a structure representing the algebra of real numbers */
 static GEN
-mk_R()
+mk_R(void)
 {
   pari_sp av = avma;
   GEN al;
@@ -5030,7 +5030,7 @@ mk_R()
 }
 /* return a structure representing the algebra of complex numbers */
 static GEN
-mk_C()
+mk_C(void)
 {
   pari_sp av = avma;
   GEN al, I;
@@ -5050,7 +5050,7 @@ mk_C()
 }
 /* return a structure representing the Hamilton quaternion algebra */
 static GEN
-mk_H()
+mk_H(void)
 {
   pari_sp av = avma;
   GEN al, I;

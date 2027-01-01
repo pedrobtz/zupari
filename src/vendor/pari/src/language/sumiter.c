@@ -454,9 +454,9 @@ _fordiv(GEN a, GEN code, GEN (*D)(GEN))
   pop_lex(1); set_avma(av);
 }
 void
-fordiv(GEN a, GEN code) { return _fordiv(a, code, &divisors); }
+fordiv(GEN a, GEN code) { _fordiv(a, code, &divisors); }
 void
-fordivfactored(GEN a, GEN code) { return _fordiv(a, code, &divisors_factored); }
+fordivfactored(GEN a, GEN code) { _fordiv(a, code, &divisors_factored); }
 
 /* Embedded for loops:
  *   fl = 0: execute ch (a), where a = (ai) runs through all n-uplets in

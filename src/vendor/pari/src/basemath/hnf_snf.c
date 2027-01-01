@@ -1605,7 +1605,7 @@ addmulzii(GEN *x, GEN y, GEN z)
   lz = lgefint(z);
   av = avma; (void)new_chunk(lx+ly+lz); /*HACK*/
   t = mulii(z, y);
-  set_avma(av); return addzi(x,t);
+  set_avma(av); addzi(x,t);
 }
 
 static void
@@ -1618,7 +1618,7 @@ ZC_lincomb1z_i(GEN X, GEN Y, GEN v, long n)
 static void
 ZC_lincomb1z(GEN X, GEN Y, GEN v)
 {
-  if (lgefint(v) != 2) return ZC_lincomb1z_i(X, Y, v, lg(X)-1);
+  if (lgefint(v) != 2) { ZC_lincomb1z_i(X, Y, v, lg(X)-1); return; }
 }
 
 static void
