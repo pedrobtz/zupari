@@ -257,18 +257,26 @@ and nothing PARI does wrong can take R down.
 
 **CI.** `quick`.
 
-**Goal.** Every GP function can be called by name from R.
+**Goal.** Every GP function can be called by name from R, and the common ones
+have an R function of their own.
 
 **Work.**
 
 - `pari_call()`, driven by the generated function table.
+- The named `pari_*()` functions the design lists, each with a help page.
+- Text arguments read as GP expressions.
 - `pari_get()` for member functions.
-- The Get started article evaluated, with its output checked.
+- The Get started article and README led by the named functions, evaluated,
+  with their output checked.
 
 **Tests.**
 
 - `pari_call()`: the same call written as GP text, for one function of each
   argument signature in the table, in `test-call.R`.
+- Each `pari_*()` function: the same call written as GP text, and a published
+  value, in `test-functions.R`.
+- Text arguments: the same call with the expression passed as a handle, and
+  quoted text reaching a function that needs it, in `test-call.R`.
 - Refusals: an unknown name, a wrong number of arguments and a blocked
   function raise their class, in `test-call.R`.
 - Number fields and curves: LMFDB entries for a fixed list of labels, in
@@ -443,8 +451,8 @@ fixed.
 
 ## After 0.1.0
 
-- [§2](design.md#2-scope): the typed wrappers planned for 0.2.0, which wait
-  for evidence of which functions are used.
+- [§2](design.md#2-scope): R-shaped results and more named functions, which
+  wait for evidence of which functions are used.
 - [§13](design.md#13-open-questions), Q6: the optional data packages, which
   are large.
 - [§5](design.md#5-embedding-pari-in-r): a saved format for handles, which
