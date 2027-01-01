@@ -50,6 +50,26 @@ keep(char **slot, const char *s)
   else no_memory = 1;
 }
 
+/* Where a syntax error is: the next characters of the source text. */
+static void
+add_place(const char *at)
+{
+  const size_t most = 40;
+  size_t n = strlen(at), m;
+  char *t;
+  if (!n || !error_message) return;
+  if (n > most)
+  { /* not inside a character of UTF-8 */
+    n = most;
+    while (n && ((unsigned char)at[n] & 0xC0) == 0x80) n--;
+  }
+  m = strlen(error_message);
+  t = (char *)malloc(m + n + 16);
+  if (!t) { no_memory = 1; return; }
+  snprintf(t, m + n + 16, "%s, at \"%.*s\"", error_message, (int)n, at);
+  free(error_message); error_message = t;
+}
+
 /* PARI calls this when an error is raised and no iferr() catches it, before it
  * unwinds. Formatting can raise another error, which comes back here. */
 static int
@@ -74,6 +94,7 @@ on_error(GEN e)
     s = pari_err2str(e);
     keep(&error_message, s);
     pari_free(s);
+    if (err_get_num(e) == e_SYNTAX) add_place((const char *)gmael(e,3,1));
   }
   in_handler = 0;
   return 0; /* not handled: unwind through on_recover() */
@@ -116,6 +137,7 @@ zp_start(size_t stack, size_t stack_max)
   cb_pari_err_handle = on_error;
   GP_DATA->breakloop = 0;
   GP_DATA->secure = 1;
+  DEBUGMEM = 0; /* or each growth of the stack is a warning */
   started = 1;
   return ZP_OK;
 }

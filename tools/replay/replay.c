@@ -103,6 +103,7 @@ main(int argc, char **argv)
   /* init_test() */
   pari_outfile = pari_errfile = stdout;
   GP_DATA->flags |= gpd_QUIET | gpd_TEST;
+  DEBUGMEM = 1; /* as in gp */
   disable_color = 1;
   init_linewrap(76);
   cb_pari_display_hist = show_history;

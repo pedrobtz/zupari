@@ -10,7 +10,7 @@ on Windows.
 
 --- a/src/language/init.c
 +++ b/src/language/init.c
-@@ -872,7 +872,26 @@ pari_add_defaults_module(entree *ep)
+@@ -873,7 +873,26 @@ pari_add_defaults_module(entree *ep)
  /*                       PARI MAIN STACK                             */
  /*********************************************************************/
  
@@ -38,7 +38,7 @@ on Windows.
  #define PARI_STACK_ALIGN (sysconf(_SC_PAGE_SIZE))
  #ifndef MAP_ANONYMOUS
  #define MAP_ANONYMOUS MAP_ANON
-@@ -952,6 +971,7 @@ pari_mainstack_mextend(pari_sp from, pari_sp to)
+@@ -953,6 +972,7 @@ pari_mainstack_mextend(pari_sp from, pari_sp to)
    BLOCK_SIGINT_END;
    return ret;
  }

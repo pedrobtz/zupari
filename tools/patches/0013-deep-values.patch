@@ -4,9 +4,9 @@ PARI checks the C stack when it compiles and when it evaluates a closure, but
 the functions that recurse over the components of a value did not. A value can
 be nested more deeply than any expression: substituting it into itself doubles
 the depth, and copying or printing it then ended the process. Copying,
-comparing, simplifying and printing now check as well. What is copied to the
-heap, which every stored value is, may use a quarter of the stack only, to
-leave room for functions with larger frames.
+comparing, substituting, simplifying and printing now check as well. What is
+copied to the heap, which every stored value is, may use a sixteenth of the
+stack, to leave room for functions with larger frames.
 
 pari_stackcheck_set() is new: the host says how much C stack is left. PARI knew
 only the system's limit, not how much of it the caller had used.
@@ -41,7 +41,15 @@ Test: selftest "deep values" and "a small C stack"; test-stack.R.
  
  /********************************************************************/
  /**                                                                **/
-@@ -4153,6 +4154,7 @@ simplify_shallow(GEN x)
+@@ -1459,6 +1460,7 @@ gsubst(GEN x, long v, GEN y)
+   pari_sp av, av2;
+   GEN X, t, z;
+ 
++  PARI_CHECK_DEPTH(t);
+   switch(ty)
+   {
+     case t_VEC: case t_COL:
+@@ -4153,6 +4155,7 @@ simplify_shallow(GEN x)
    GEN y, z;
    if (!x) pari_err_BUG("simplify, NULL input");
  
@@ -107,12 +115,14 @@ Test: selftest "deep values" and "a small C stack"; test-stack.R.
  
  #ifdef STACK_CHECK
  
-@@ -561,6 +562,18 @@ pari_stackcheck_init(void *pari_stack_base)
+@@ -560,6 +561,19 @@ pari_stackcheck_init(void *pari_stack_base)
+   (void) pari_stack_base; PARI_stack_limit = NULL;
  }
  #endif /* STACK_CHECK */
- 
++
 +/* For a host that knows how much C stack is left below base: room bytes. Keep
-+ * 1/16 of it, and never less than what PARI needs between two checks. */
++ * 1/16 of it, and never less than what PARI needs between two checks. Measuring
++ * a value for a copy takes a small frame for each level, and may use 1/16. */
 +void
 +pari_stackcheck_set(void *base, size_t room)
 +{
@@ -120,13 +130,12 @@ Test: selftest "deep values" and "a small C stack"; test-stack.R.
 +  size_t keep = room/16 < least? least: room/16;
 +  size_t use = room > keep? room - keep: 0;
 +  PARI_stack_limit = (void*)((char*)base - use);
-+  PARI_copy_limit = (void*)((char*)base - use/4);
++  PARI_copy_limit = (void*)((char*)base - (room/16 < use? room/16: use));
 +}
-+
+ 
  /*******************************************************************/
  /*                         HEAP TRAVERSAL                          */
- /*******************************************************************/
-@@ -2049,6 +2062,7 @@ gcopy(GEN x)
+@@ -2049,6 +2063,7 @@ gcopy(GEN x)
      /* one more special case */
      case t_LIST: return listcopy(x);
    }
@@ -134,7 +143,7 @@ Test: selftest "deep values" and "a small C stack"; test-stack.R.
    y = cgetg_copy(x, &lx);
    for(i = 1; i < lontyp[tx]; i++) y[i] = x[i];
    for (; i < lx; i++) gel(y,i) = gcopy(gel(x,i));
-@@ -2118,6 +2132,7 @@ gcopy_avma(GEN x, pari_sp *AVMA)
+@@ -2118,6 +2133,7 @@ gcopy_avma(GEN x, pari_sp *AVMA)
        listassign(x, y); return y;
  
    }
@@ -142,7 +151,7 @@ Test: selftest "deep values" and "a small C stack"; test-stack.R.
    y = cgetg_copy_avma(x, &lx, AVMA);
    for(i = 1; i < lontyp[tx]; i++) y[i] = x[i];
    for (; i<lx; i++) gel(y,i) = gcopy_avma(gel(x,i), AVMA);
-@@ -2221,6 +2236,7 @@ taille0_canon(GEN x)
+@@ -2221,6 +2237,7 @@ taille0_canon(GEN x)
        return L? 3 + taille0_canon(L): 3;
      }
    }
@@ -150,7 +159,7 @@ Test: selftest "deep values" and "a small C stack"; test-stack.R.
    n = lx = lg(x);
    for (i=lontyp[tx]; i<lx; i++) n += taille0_canon(gel(x,i));
    return n;
-@@ -2247,6 +2263,7 @@ taille0(GEN x)
+@@ -2247,6 +2264,7 @@ taille0(GEN x)
      case t_VECSMALL:
        return lg(x);
    }
@@ -158,7 +167,7 @@ Test: selftest "deep values" and "a small C stack"; test-stack.R.
    n = lx = lg(x);
    for (i=lontyp[tx]; i<lx; i++) n += taille0(gel(x,i));
    return n;
-@@ -2265,6 +2282,7 @@ gsizeclone_i(GEN x)
+@@ -2265,6 +2283,7 @@ gsizeclone_i(GEN x)
  
      case t_LIST: return 3;
      default:
@@ -166,7 +175,7 @@ Test: selftest "deep values" and "a small C stack"; test-stack.R.
        n = lx = lg(x);
        for (i=lontyp[tx]; i<lx; i++) n += gsizeclone_i(gel(x,i));
        return n;
-@@ -2292,6 +2310,7 @@ gsizeword(GEN x)
+@@ -2292,6 +2311,7 @@ gsizeword(GEN x)
        return x? 3 + gsizeword(x): 3;
  
      default:

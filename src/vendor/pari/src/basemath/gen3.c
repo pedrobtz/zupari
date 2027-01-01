@@ -1460,6 +1460,7 @@ gsubst(GEN x, long v, GEN y)
   pari_sp av, av2;
   GEN X, t, z;
 
+  PARI_CHECK_DEPTH(t);
   switch(ty)
   {
     case t_VEC: case t_COL:

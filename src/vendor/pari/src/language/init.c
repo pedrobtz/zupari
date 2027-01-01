@@ -563,7 +563,8 @@ pari_stackcheck_init(void *pari_stack_base)
 #endif /* STACK_CHECK */
 
 /* For a host that knows how much C stack is left below base: room bytes. Keep
- * 1/16 of it, and never less than what PARI needs between two checks. */
+ * 1/16 of it, and never less than what PARI needs between two checks. Measuring
+ * a value for a copy takes a small frame for each level, and may use 1/16. */
 void
 pari_stackcheck_set(void *base, size_t room)
 {
@@ -571,7 +572,7 @@ pari_stackcheck_set(void *base, size_t room)
   size_t keep = room/16 < least? least: room/16;
   size_t use = room > keep? room - keep: 0;
   PARI_stack_limit = (void*)((char*)base - use);
-  PARI_copy_limit = (void*)((char*)base - use/4);
+  PARI_copy_limit = (void*)((char*)base - (room/16 < use? room/16: use));
 }
 
 /*******************************************************************/

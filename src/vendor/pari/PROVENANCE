@@ -155,9 +155,9 @@ Patches, in the order applied:
   the functions that recurse over the components of a value did not. A value can
   be nested more deeply than any expression: substituting it into itself doubles
   the depth, and copying or printing it then ended the process. Copying,
-  comparing, simplifying and printing now check as well. What is copied to the
-  heap, which every stored value is, may use a quarter of the stack only, to
-  leave room for functions with larger frames.
+  comparing, substituting, simplifying and printing now check as well. What is
+  copied to the heap, which every stored value is, may use a sixteenth of the
+  stack, to leave room for functions with larger frames.
 
   pari_stackcheck_set() is new: the host says how much C stack is left. PARI knew
   only the system's limit, not how much of it the caller had used.
