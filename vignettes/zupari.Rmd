@@ -38,9 +38,9 @@ x <- pari(n)
 x
 ```
 
-Arithmetic on a handle is done by PARI too.
+Arithmetic on a handle is done by PARI too, so it stays exact.
 
-```{r, eval = FALSE}
+```{r}
 x - 1
 ```
 
@@ -69,7 +69,7 @@ as.character(x)
 `as.double()` works for `x - 1`, a power of two, but `x` itself does not fit a
 double, so it is an error.
 
-```{r, eval = FALSE}
+```{r}
 as.double(x - 1)
 tryCatch(
   as.double(x),

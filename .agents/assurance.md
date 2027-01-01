@@ -40,8 +40,9 @@ One row per boundary the package crosses. An oracle knows the answer.
 | PARI's algorithms, as imported | upstream's expected output, `src/test/32`, file by file           | `tools/replay/run.sh`, in `platforms.yaml` |
 | GP source text, parsed         | parse, print and parse again gives an equal value                 | `tools/fuzz/harness.c`, in `fuzz.yaml` |
 | PARI values, printed           | expected text from PARI's own test suite, through the same bridge | `tools/replay/run.sh`, in `platforms.yaml` |
-| R values to PARI               | round trip to the original R value; `gmp` for big integers        | gap #5     |
-| PARI values to R               | round trip to the original R value; `gmp` for big integers        | gap #5     |
+| R values to PARI               | round trip to the original R value; C's own text of it; `gmp` for big integers | `test-convert.R`, `test-gmp.R`, `test-exact.R` |
+| PARI values to R               | round trip to the original R value; GP expressions of powers of two | `test-convert.R`, `test-exact.R` |
+| Operators on handles           | the same expression as GP text; `gmp` for big integers            | `test-ops.R`, `test-gmp.R` |
 | GP functions called by name    | the same call written as GP text, one per argument signature      | gap #6     |
 | Number fields and curves       | LMFDB entries for a fixed list of labels                          | gap #6     |
 | Integer sequences              | OEIS b-files for a fixed list of A-numbers                        | gap #6     |
@@ -69,6 +70,8 @@ One row per limit the package enforces. "Straddled by" is the test of
 | C stack left for PARI         | bytes         | `test-stack.R`; `selftest.c`, "a small C stack" |
 | `precision`                   | digits        | `test-options.R` |
 | sizes, `2^53` bytes at most   | bytes         | `test-options.R` |
-| R integer range               | integer value | gap #5       |
-| whole doubles, `2^53`         | integer value | gap #5       |
-| largest double                | real value    | gap #5       |
+| R integer range               | integer value | `test-exact.R` |
+| whole doubles in, `2^53 - 1`; out, `2^53` | integer value | `test-exact.R` |
+| largest double                | real value    | `test-exact.R` |
+| smallest double, `2^-1074`    | real value    | `test-exact.R` |
+| exponent of `pari_real()` text | digits       | `test-exact.R`, nine and ten |

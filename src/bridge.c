@@ -1,6 +1,9 @@
 /* See bridge.h. This file includes PARI's headers and no R header. */
 #include "bridge.h"
 
+#include <float.h>
+#include <limits.h>
+
 #include "pari.h"
 #include "paripriv.h"
 
@@ -16,6 +19,7 @@ static sigjmp_buf env;
 
 static char *result = NULL; /* malloc'ed; owned here until the next entry */
 static int no_memory = 0;
+static int no_value = 0;
 static char error_name[32];
 static char *error_message = NULL;
 static int in_handler = 0;
@@ -117,7 +121,7 @@ clear(void)
     free(printed[i].s); printed[i].s = NULL;
     printed[i].used = printed[i].size = 0;
   }
-  no_memory = in_handler = 0;
+  no_memory = no_value = in_handler = 0;
 }
 
 zp_status
@@ -220,8 +224,13 @@ zp_run(void (*body)(void *), void *data)
     snprintf(error_name, sizeof(error_name), "e_MISC");
     keep(&error_message, "the evaluation was abandoned");
   }
-  return no_memory ? ZP_NO_MEMORY : status;
+  if (no_memory) return ZP_NO_MEMORY;
+  return no_value ? ZP_NO_VALUE : status;
 }
+
+/* A handle: a copy that does not depend on PARI's stack. */
+static void *
+new_handle(GEN z) { return gclone(simplify_shallow(z)); }
 
 typedef struct { const char *code; void *value; } eval_args;
 
@@ -230,7 +239,7 @@ eval_body(void *data)
 {
   eval_args *a = (eval_args *)data;
   GEN z = gp_read_str_multiline(a->code, NULL);
-  if (z != gnil) a->value = gclone(simplify_shallow(z));
+  if (z != gnil) a->value = new_handle(z);
 }
 
 zp_status
@@ -243,6 +252,303 @@ zp_eval(const char *code, void **value)
   if (status != ZP_OK) { zp_free(a.value); a.value = NULL; }
   *value = a.value;
   return status;
+}
+
+/* A whole double. */
+static GEN
+double_to_int(double x)
+{
+  GEN m;
+  long e;
+  if (x == 0) return gen_0; /* and -0 */
+  m = mantissa_real(dbltor(x), &e); /* x = m / 2^e */
+  return shifti(m, -e);
+}
+
+/* Exact: the smallest precision has more bits than a double. */
+static GEN
+double_to_real(double x, long prec)
+{ return x == 0 ? real_0(prec) : rtor(dbltor(x), prec); }
+
+static GEN
+decimal_to_real(const char *s, long prec)
+{
+  int negative = *s == '-';
+  GEN z;
+  if (*s == '-' || *s == '+') s++;
+  /* strtor() takes a higher precision for a long text */
+  z = rtor(strtor(s, prec), prec);
+  return negative ? negr(z) : z;
+}
+
+static GEN
+source_to_value(const char *s)
+{
+  GEN z = gp_read_str_multiline(s, NULL);
+  if (z == gnil) { no_value = 1; pari_err(e_MISC, "no value"); }
+  return z; /* PARI's compiler made it a copy of any variable */
+}
+
+static GEN arg_value(const zp_arg *x);
+
+static GEN
+arg_entry(const zp_arg *x, size_t i)
+{
+  long prec = x->digits ? ndec2prec(x->digits) : 0;
+  switch (x->kind)
+  {
+    case ZP_INTEGERS: return stoi(x->of.integers[i]);
+    case ZP_DOUBLES: return prec ? double_to_real(x->of.doubles[i], prec)
+                                 : double_to_int(x->of.doubles[i]);
+    case ZP_DECIMALS: return decimal_to_real(x->of.strings[i], prec);
+    case ZP_SOURCE: return source_to_value(x->of.strings[i]);
+    case ZP_LIST: return arg_value(x->of.items + i);
+    default: return (GEN)x->of.handle;
+  }
+}
+
+static GEN
+arg_value(const zp_arg *x)
+{
+  size_t i, j, k = 0;
+  GEN z;
+  switch (x->shape.form)
+  {
+    case ZP_VECTOR:
+      z = cgetg((long)x->shape.n + 1, t_VEC);
+      for (i = 0; i < x->shape.n; i++) gel(z,i+1) = arg_entry(x, i);
+      return z;
+    case ZP_MATRIX:
+      z = cgetg((long)x->shape.cols + 1, t_MAT);
+      for (j = 0; j < x->shape.cols; j++)
+      {
+        GEN c = cgetg((long)x->shape.rows + 1, t_COL);
+        for (i = 0; i < x->shape.rows; i++) gel(c,i+1) = arg_entry(x, k++);
+        gel(z,j+1) = c;
+      }
+      return z;
+    default:
+      return arg_entry(x, 0);
+  }
+}
+
+typedef struct {
+  const char *op;
+  const zp_arg *x;
+  int n;
+  void *value;
+  int answer;
+} operate_args;
+
+static void
+value_body(void *data)
+{
+  operate_args *a = (operate_args *)data;
+  a->value = new_handle(arg_value(a->x));
+}
+
+static zp_status
+run_for_value(void (*body)(void *), operate_args *a, void **value)
+{
+  zp_status status = zp_run(body, a);
+  if (status != ZP_OK) { zp_free(a->value); a->value = NULL; }
+  *value = a->value;
+  return status;
+}
+
+zp_status
+zp_value(const zp_arg *x, void **value)
+{
+  operate_args a = { NULL, NULL, 1, NULL, 0 };
+  a.x = x;
+  return run_for_value(value_body, &a, value);
+}
+
+static GEN power(GEN x, GEN y) { return gpow(x, y, precreal); }
+static GEN absolute(GEN x) { return gabs(x, precreal); }
+static GEN sign(GEN x) { return stoi(gsigne(x)); }
+
+static const struct { const char *name; GEN (*f)(GEN); } unary[] = {
+  {"-", gneg}, {"abs", absolute}, {"floor", gfloor}, {"ceil", gceil},
+  {"truncate", gtrunc}, {"sign", sign}
+};
+static const struct { const char *name; GEN (*f)(GEN, GEN); } binary[] = {
+  {"+", gadd}, {"-", gsub}, {"*", gmul}, {"/", gdiv}, {"^", power},
+  {"%", gmod}, {"\\", gdivent}
+};
+static const struct { const char *name; GEN (*f)(GEN, GEN); } comparison[] = {
+  {"==", geq}, {"!=", gne}, {"<", glt}, {"<=", gle}, {">", ggt}, {">=", gge}
+};
+
+static void
+operate_body(void *data)
+{
+  operate_args *a = (operate_args *)data;
+  GEN x = arg_value(a->x), y = a->n == 2 ? arg_value(a->x + 1) : NULL;
+  size_t i;
+  if (!y)
+  {
+    for (i = 0; i < numberof(unary); i++)
+      if (!strcmp(a->op, unary[i].name))
+      { a->value = new_handle(unary[i].f(x)); return; }
+  }
+  else
+  {
+    for (i = 0; i < numberof(binary); i++)
+      if (!strcmp(a->op, binary[i].name))
+      { a->value = new_handle(binary[i].f(x, y)); return; }
+    for (i = 0; i < numberof(comparison); i++)
+      if (!strcmp(a->op, comparison[i].name))
+      { a->answer = !gequal0(comparison[i].f(x, y)); return; }
+  }
+  pari_err(e_MISC, "unknown operator");
+}
+
+zp_status
+zp_operate(const char *op, const zp_arg *x, int n, void **value, int *answer)
+{
+  operate_args a = { NULL, NULL, 0, NULL, 0 };
+  zp_status status;
+  a.op = op; a.x = x; a.n = n;
+  status = run_for_value(operate_body, &a, value);
+  *answer = a.answer;
+  return status;
+}
+
+/* The entries of a list, or x itself. NULL: an empty list. */
+static GEN
+entries(GEN x)
+{ return typ(x) == t_LIST && list_typ(x) == t_LIST_RAW ? list_data(x) : x; }
+
+zp_shape
+zp_shape_of(void *value)
+{
+  zp_shape s = { ZP_SCALAR, 1, 1, 1 };
+  GEN x = entries((GEN)value);
+  if (!x) { s.form = ZP_VECTOR; s.n = 0; return s; }
+  switch (typ(x))
+  {
+    case t_VEC: case t_COL: case t_VECSMALL:
+      s.form = ZP_VECTOR;
+      s.n = (size_t)(lg(x) - 1);
+      break;
+    case t_MAT:
+      s.form = ZP_MATRIX;
+      s.cols = (size_t)(lg(x) - 1);
+      s.rows = s.cols ? (size_t)(lg(gel(x,1)) - 1) : 0;
+      s.n = s.rows * s.cols;
+      break;
+    default: break;
+  }
+  return s;
+}
+
+typedef struct { GEN x; void **items; size_t n; } elements_args;
+
+static void
+elements_body(void *data)
+{
+  elements_args *a = (elements_args *)data;
+  GEN x = entries(a->x);
+  size_t i;
+  if (!x) return;
+  if (!is_matvec_t(typ(x)) && typ(x) != t_VECSMALL)
+  { a->items[0] = new_handle(x); return; }
+  for (i = 0; i < a->n; i++)
+    a->items[i] = typ(x) == t_VECSMALL ? gclone(stoi(x[i+1]))
+                                       : gclone(gel(x,i+1));
+}
+
+zp_status
+zp_elements(void *value, void **items, size_t n)
+{
+  elements_args a;
+  zp_status status;
+  size_t i;
+  a.x = (GEN)value; a.items = items; a.n = n;
+  for (i = 0; i < n; i++) items[i] = NULL;
+  status = zp_run(elements_body, &a);
+  if (status != ZP_OK)
+    for (i = 0; i < n; i++) { zp_free(items[i]); items[i] = NULL; }
+  return status;
+}
+
+/* x = m * 2^e with m odd fits if m has at most 53 bits, and both ends of it are
+ * inside the range of a double, subnormal numbers included. */
+static zp_status
+exact_double(GEN x, double *out)
+{
+  long e = 0, v, bits;
+  GEN m;
+  switch (typ(x))
+  {
+    case t_INT: m = x; break;
+    case t_FRAC:
+      m = gel(x,1); v = vali(gel(x,2));
+      if (expi(gel(x,2)) != v) return ZP_INEXACT;
+      e = -v;
+      break;
+    case t_REAL:
+      if (!signe(x)) { m = gen_0; break; }
+      m = mantissa_real(x, &e); e = -e;
+      break;
+    default: return ZP_NOT_NUMBER;
+  }
+  if (!signe(m)) { *out = 0; return ZP_OK; }
+  v = vali(m); e += v; m = shifti(m, -v);
+  bits = expi(m) + 1;
+  if (bits > DBL_MANT_DIG || e < DBL_MIN_EXP - DBL_MANT_DIG
+      || e + bits > DBL_MAX_EXP) return ZP_INEXACT;
+  /* in two parts, for a long of 32 bits */
+  *out = ldexp((double)itou(absi_shallow(shifti(m, -26))), 26)
+       + (double)itou(absi_shallow(remi2n(m, 26)));
+  *out = ldexp(signe(m) < 0 ? -*out : *out, (int)e);
+  return ZP_OK;
+}
+
+typedef struct {
+  GEN x;
+  double *doubles;
+  int *integers;
+  size_t at;
+  zp_status status;
+} numbers_args;
+
+static void
+numbers_body(void *data)
+{
+  numbers_args *a = (numbers_args *)data;
+  zp_shape s = zp_shape_of(a->x);
+  GEN x = entries(a->x);
+  for (; a->at < s.n; a->at++)
+  {
+    pari_sp av = avma;
+    size_t i = a->at;
+    double d = 0;
+    GEN z = x;
+    if (s.form == ZP_MATRIX) z = gcoeff(x, i % s.rows + 1, i / s.rows + 1);
+    else if (s.form == ZP_VECTOR)
+      z = typ(x) == t_VECSMALL ? stoi(x[i+1]) : gel(x,i+1);
+    a->status = exact_double(z, &d);
+    /* INT_MIN is R's NA */
+    if (a->status == ZP_OK && a->integers
+        && (d != floor(d) || d > INT_MAX || d < -INT_MAX)) a->status = ZP_INEXACT;
+    if (a->status != ZP_OK) return;
+    if (a->integers) a->integers[i] = (int)d; else a->doubles[i] = d;
+    set_avma(av);
+  }
+}
+
+zp_status
+zp_numbers(void *value, double *doubles, int *integers, size_t *at)
+{
+  numbers_args a;
+  zp_status status;
+  a.x = (GEN)value; a.doubles = doubles; a.integers = integers;
+  a.at = 0; a.status = ZP_OK;
+  status = zp_run(numbers_body, &a);
+  *at = a.at;
+  return status == ZP_OK ? a.status : status;
 }
 
 static void

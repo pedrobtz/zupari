@@ -9,8 +9,12 @@
 
 static const R_CallMethodDef call_methods[] = {
     {"zupari_eval", (DL_FUNC) &zupari_eval, 2},
+    {"zupari_elements", (DL_FUNC) &zupari_elements, 2},
+    {"zupari_numbers", (DL_FUNC) &zupari_numbers, 3},
+    {"zupari_operate", (DL_FUNC) &zupari_operate, 3},
     {"zupari_options", (DL_FUNC) &zupari_options, 1},
     {"zupari_text", (DL_FUNC) &zupari_text, 2},
+    {"zupari_value", (DL_FUNC) &zupari_value, 3},
     {"zupari_version", (DL_FUNC) &zupari_version, 0},
     {NULL, NULL, 0}
 };

@@ -14,6 +14,8 @@ e <- tryCatch(pari("1 / 0"), zupari_e_INV_error = function(e) "inverse")
 pari_options(stack_max = 4e7)
 text <- as.character(x)
 rm(x)
+parts <- as.list((f + matrix(0, 2, 2)) * matrix(c(1, 0, 0, 1), 2))
+half <- pari_real(c(0.5, 2), 38) + list(1L, 2^50)
 invisible(gc())
 stopifnot(
   identical(text, paste0(
@@ -22,5 +24,7 @@ stopifnot(
   )),
   identical(as.character(f), "[274177, 1; 67280421310721, 1]"),
   identical(e, "inverse"),
+  identical(as.integer(parts[[2]]), c(1L, 1L)),
+  identical(as.double(half), c(1.5, 2^50 + 2)),
   identical(as.character(pari("1 + 1")), "2")
 )

@@ -21,6 +21,7 @@ URL: https://pedrobtz.github.io/zupari/,
     https://github.com/pedrobtz/zupari
 BugReports: https://github.com/pedrobtz/zupari/issues
 Suggests: 
+    gmp,
     knitr,
     rmarkdown,
     testthat (>= 3.3.0)

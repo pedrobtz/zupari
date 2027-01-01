@@ -118,7 +118,9 @@ download helper may come later).
 
 - **No dependencies,** which the family rule requires and PARI allows.
 - **`zuint`:** integers that fit 64 or 128 bits convert to `zuint` types
-  when it is installed (`Suggests`), and to `character` otherwise.
+  when it is installed (`Suggests`), and to `character` otherwise. Decided
+  2027-01-01: not in 0.1.0. `zuint` is on r-universe and not on CRAN, so a
+  `Suggests` would need an extra repository. It waits until `zuint` is on CRAN.
 - **`zubig`:** if it is ever built, `zupari` converts to and from it. It
   does not replace it: `zubig` is a vector type other packages link to,
   `zupari` is a library of algorithms behind handles.
@@ -164,7 +166,7 @@ pari_options(stack = "64M", stack_max = "4G", precision = 38)
   needs text takes it quoted for GP: `'"abc"'`.
 - A handle is an external pointer of class `zupari_gen`. Arithmetic
   operators on handles call PARI.
-- R integers and whole doubles convert on the way in. A double with a
+- R integers and whole doubles below `2^53` convert on the way in. A double with a
   fraction is refused unless wrapped in `pari_real()`, because the caller
   must choose a precision.
 - `as.integer()` and `as.double()` raise `zupari_inexact_error` when the
@@ -191,6 +193,56 @@ Decided 2027-01-01, in Stage 2:
   `stack_max` up to whole pages.
 - **GP's backslash commands stay.** `\p 50` works as in GP. Those that
   touch files are blocked like the functions, and `\q` does nothing.
+
+Decided 2027-01-01, in Stage 3. One internal function, `check_value()` with
+`describe()` in C, converts every R value that enters PARI:
+
+- **What converts.** Integers, and whole doubles up to `2^53 - 1` in size, become
+  integers. A vector of length one is a number, any other length a row vector, a matrix a
+  matrix, and a list a vector of its converted entries. Handles pass through.
+  Text is GP source, one value for each string, evaluated in order; text without
+  a value is an error. Numbers go over as C numbers, never as text.
+- **Large doubles are refused** (maintainer, 2027-01-01), with an error that says to
+  give the number as text. R computes an argument first, so `2^127 - 1` arrives as
+  `2^127`, and a test for primality would answer for the wrong number. The bound is
+  `2^53 - 1` and not `2^53`, because `2^53 + 1` arrives as `2^53`. It holds for each
+  entry of a vector or matrix and for operators. `pari_real()` takes any finite
+  double, because there the user asks for its binary value. The way out has no such
+  bound: `as.double(pari("2^100"))` is exact, though that double is refused on the
+  way in.
+- **What does not.** `NA`, `NaN`, infinities, fractions, logical and complex
+  values, `NULL`, arrays of more than two dimensions, and every object with a
+  class raise `zupari_argument_error`. A class can change what the numbers mean:
+  `bit64` keeps integers in the bits of doubles. Logical values are left out
+  because they would come back as numbers; they can be added later.
+- **Minus zero is 0.** PARI's integers and reals have one zero, and R's `==` does
+  not tell the two apart. It is the only double that does not come back with the
+  bits it had.
+- **`pari_real(x, precision)`** has no default precision. A double is taken at its
+  exact binary value, and text at the decimal number it spells, so `0.1` and
+  `"0.1"` are different numbers. PARI rounds the precision up to whole words, which
+  always hold a double in full. Text is a plain decimal number with at most nine
+  digits of exponent.
+- **PARI to R.** `as.double()` and `as.integer()` convert integers, fractions and
+  reals that the R type holds exactly, subnormal doubles included, and raise
+  `zupari_inexact_error` for others. `-2^31` is one of them, because its bits are
+  R's `NA`. A real counts in full: `pari("0.1")` is not a double. PARI's real zero
+  is 0. Anything else, infinities too, raises `zupari_type_error`.
+- **Shape.** Both work on the entries of vectors, lists and matrices, and a matrix
+  stays one. This departs from base R, where `as.double()` drops the dimensions.
+  PARI keeps no row count for a matrix without columns, so it becomes 0 by 0.
+- **No argument to round.** A user who wants a rounded double rounds in PARI first,
+  as in `floor(x * "2^54") / "2^54"`, where the loss is written down.
+- **No non-standard evaluation.** `pari()` takes text, not unquoted R code
+  (maintainer, 2027-01-01). R's parser changes or rejects GP: long literals lose
+  digits, `x -> y` is reversed, and `5!`, `[1,2;3,4]` and `7 % 3` do not parse.
+- **Operators mean what GP's mean.** `%%` and `%/%` follow PARI: the remainder is
+  never negative, so they differ from R for a negative divisor, and a fraction
+  modulo an integer is a residue class. `*` and `^` on matrices are the matrix
+  product and power. `==` compares whole values and gives one R logical.
+- **Functions.** `abs()`, `sign()`, `floor()`, `ceiling()` and `trunc()` work on
+  handles. The others of R's `Math` group are refused: `round()` breaks ties
+  differently in PARI, and the rest need a precision.
 
 ## 5. Embedding PARI in R
 

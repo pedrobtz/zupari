@@ -49,6 +49,11 @@ static void finish(SEXP reply, zp_status status)
     case ZP_BUSY:
         set_error(reply, "zupari_busy_error", "PARI is running already");
         break;
+    case ZP_NO_VALUE:
+        set_error(reply, "zupari_argument_error",
+                  "text that is used as a value must have one, and a loop or an "
+                  "empty text has none");
+        break;
     default:
         set_error(reply, "zupari_e_MEM_error", "not enough memory for PARI");
     }
@@ -110,17 +115,28 @@ SEXP zupari_eval(SEXP text, SEXP c_stack)
     return reply;
 }
 
+/* What a handle points to, or NULL if it is not one that can be used. */
+static void *handle_value(SEXP handle)
+{
+    if (TYPEOF(handle) == EXTPTRSXP && R_ExternalPtrTag(handle) == handle_tag())
+        return R_ExternalPtrAddr(handle);
+    return NULL;
+}
+
+static void set_handle_error(SEXP reply)
+{
+    set_error(reply, "zupari_handle_error",
+              "this handle holds no PARI value: it is not one that was made in "
+              "this session");
+}
+
 SEXP zupari_text(SEXP handle, SEXP c_stack)
 {
     SEXP reply = PROTECT(Rf_allocVector(VECSXP, 2));
-    void *value = NULL;
+    void *value = handle_value(handle);
 
-    if (TYPEOF(handle) == EXTPTRSXP && R_ExternalPtrTag(handle) == handle_tag())
-        value = R_ExternalPtrAddr(handle);
     if (!value) {
-        set_error(reply, "zupari_handle_error",
-                  "this handle holds no PARI value: it is not one that pari() "
-                  "made in this session");
+        set_handle_error(reply);
     } else {
         const char *s;
         zp_status status;
@@ -128,6 +144,196 @@ SEXP zupari_text(SEXP handle, SEXP c_stack)
         status = zp_text(value, &s);
         if (status == ZP_OK) SET_VECTOR_ELT(reply, 0, utf8(s));
         finish(reply, status);
+    }
+    UNPROTECT(1);
+    return reply;
+}
+
+static const char **strings(SEXP x)
+{
+    R_xlen_t i, n = XLENGTH(x);
+    const char **s = (const char **) R_alloc((size_t) n, sizeof(*s));
+    for (i = 0; i < n; i++) s[i] = CHAR(STRING_ELT(x, i));
+    return s;
+}
+
+/* Describe an R value for the bridge. R/convert.R has checked it: no NA, no
+ * fraction unless `digits` is set, text in UTF-8, and no other type. What is
+ * allocated here goes when .Call returns. 0: a handle that holds nothing. */
+static int describe(SEXP x, int digits, zp_arg *arg)
+{
+    SEXP dim = Rf_getAttrib(x, R_DimSymbol);
+    R_xlen_t i, n = Rf_xlength(x);
+
+    R_CheckStack();
+    arg->digits = digits;
+    arg->shape.n = arg->shape.rows = (size_t) n;
+    arg->shape.cols = 1;
+    arg->shape.form = n == 1 ? ZP_SCALAR : ZP_VECTOR;
+    if (TYPEOF(dim) == INTSXP && LENGTH(dim) == 2) {
+        arg->shape.form = ZP_MATRIX;
+        arg->shape.rows = (size_t) INTEGER(dim)[0];
+        arg->shape.cols = (size_t) INTEGER(dim)[1];
+    }
+    switch (TYPEOF(x)) {
+    case INTSXP:
+        arg->kind = ZP_INTEGERS;
+        arg->of.integers = INTEGER(x);
+        break;
+    case REALSXP:
+        arg->kind = ZP_DOUBLES;
+        arg->of.doubles = REAL(x);
+        break;
+    case STRSXP:
+        arg->kind = digits ? ZP_DECIMALS : ZP_SOURCE;
+        arg->of.strings = strings(x);
+        break;
+    case VECSXP: {
+        zp_arg *items = (zp_arg *) R_alloc((size_t) n, sizeof(*items));
+        arg->kind = ZP_LIST;
+        arg->shape.form = ZP_VECTOR;
+        for (i = 0; i < n; i++)
+            if (!describe(VECTOR_ELT(x, i), digits, items + i)) return 0;
+        arg->of.items = items;
+        break;
+    }
+    default:
+        arg->kind = ZP_HANDLE;
+        arg->shape.form = ZP_SCALAR;
+        arg->of.handle = handle_value(x);
+        return arg->of.handle != NULL;
+    }
+    return 1;
+}
+
+SEXP zupari_value(SEXP x, SEXP digits, SEXP c_stack)
+{
+    SEXP reply = PROTECT(Rf_allocVector(VECSXP, 2));
+    SEXP handle = PROTECT(new_handle());
+    void *value = NULL;
+    zp_arg arg;
+
+    if (!describe(x, Rf_asInteger(digits), &arg)) {
+        set_handle_error(reply);
+    } else {
+        zp_status status = zp_start(0, 0);
+        if (status == ZP_OK) {
+            set_c_stack(c_stack);
+            status = zp_value(&arg, &value);
+        }
+        if (value) {
+            R_SetExternalPtrAddr(handle, value);
+            SET_VECTOR_ELT(reply, 0, handle);
+        }
+        finish(reply, status);
+    }
+    UNPROTECT(2);
+    return reply;
+}
+
+SEXP zupari_operate(SEXP op, SEXP args, SEXP c_stack)
+{
+    SEXP reply = PROTECT(Rf_allocVector(VECSXP, 2));
+    SEXP handle = PROTECT(new_handle());
+    int i, good = 1, answer = 0, n = LENGTH(args) == 2 ? 2 : 1;
+    void *value = NULL;
+    zp_arg arg[2];
+
+    for (i = 0; i < n && good; i++)
+        good = describe(VECTOR_ELT(args, i), 0, arg + i);
+    if (!good) {
+        set_handle_error(reply);
+    } else {
+        zp_status status = zp_start(0, 0);
+        if (status == ZP_OK) {
+            set_c_stack(c_stack);
+            status = zp_operate(CHAR(STRING_ELT(op, 0)), arg, n, &value,
+                                &answer);
+        }
+        if (value) {
+            R_SetExternalPtrAddr(handle, value);
+            SET_VECTOR_ELT(reply, 0, handle);
+        } else if (status == ZP_OK) {
+            SET_VECTOR_ELT(reply, 0, Rf_ScalarLogical(answer));
+        }
+        finish(reply, status);
+    }
+    UNPROTECT(2);
+    return reply;
+}
+
+SEXP zupari_elements(SEXP handle, SEXP c_stack)
+{
+    SEXP reply = PROTECT(Rf_allocVector(VECSXP, 2));
+    void *value = handle_value(handle);
+
+    if (!value) {
+        set_handle_error(reply);
+    } else {
+        zp_shape shape = zp_shape_of(value);
+        size_t i, n = shape.form == ZP_MATRIX ? shape.cols : shape.n;
+        SEXP list = PROTECT(Rf_allocVector(VECSXP, (R_xlen_t) n));
+        void **items = (void **) R_alloc(n, sizeof(*items));
+        zp_status status;
+        for (i = 0; i < n; i++)
+            SET_VECTOR_ELT(list, (R_xlen_t) i, new_handle());
+        set_c_stack(c_stack);
+        status = zp_elements(value, items, n);
+        for (i = 0; i < n; i++)
+            R_SetExternalPtrAddr(VECTOR_ELT(list, (R_xlen_t) i), items[i]);
+        if (status == ZP_OK) SET_VECTOR_ELT(reply, 0, list);
+        finish(reply, status);
+        UNPROTECT(1);
+    }
+    UNPROTECT(1);
+    return reply;
+}
+
+/* Say which entry of a value is no number of the R type, and of which kind. */
+static void set_number_error(SEXP reply, zp_status status, zp_shape shape,
+                             size_t at, const char *type)
+{
+    char which[64] = "the value", message[200];
+    if (shape.form != ZP_SCALAR)
+        snprintf(which, sizeof(which), "entry %.0f", (double) at + 1);
+    if (status == ZP_INEXACT) {
+        snprintf(message, sizeof(message), "%s is not exactly equal to any %s: "
+                 "as.character() gives it in full", which, type);
+        set_error(reply, "zupari_inexact_error", message);
+    } else {
+        snprintf(message, sizeof(message), "%s is not an integer, a rational or "
+                 "a real number: as.character() gives it as text", which);
+        set_error(reply, "zupari_type_error", message);
+    }
+}
+
+SEXP zupari_numbers(SEXP handle, SEXP as_integer, SEXP c_stack)
+{
+    SEXP reply = PROTECT(Rf_allocVector(VECSXP, 2));
+    void *value = handle_value(handle);
+
+    if (!value) {
+        set_handle_error(reply);
+    } else {
+        int integer = LOGICAL(as_integer)[0];
+        SEXPTYPE type = integer ? INTSXP : REALSXP;
+        zp_shape shape = zp_shape_of(value);
+        size_t at;
+        zp_status status;
+        SEXP x = PROTECT(
+            shape.form == ZP_MATRIX
+                ? Rf_allocMatrix(type, (int) shape.rows, (int) shape.cols)
+                : Rf_allocVector(type, (R_xlen_t) shape.n));
+        set_c_stack(c_stack);
+        status = integer ? zp_numbers(value, NULL, INTEGER(x), &at)
+                         : zp_numbers(value, REAL(x), NULL, &at);
+        if (status == ZP_OK) SET_VECTOR_ELT(reply, 0, x);
+        if (status == ZP_INEXACT || status == ZP_NOT_NUMBER)
+            set_number_error(reply, status, shape, at,
+                             integer ? "R integer" : "double");
+        else
+            finish(reply, status);
+        UNPROTECT(1);
     }
     UNPROTECT(1);
     return reply;
