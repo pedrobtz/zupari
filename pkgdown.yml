@@ -1,8 +1,9 @@
 pandoc: 3.8.3
 pkgdown: 2.2.1
 pkgdown_sha: ~
-articles: {}
-last_built: 2027-01-01T09:12Z
+articles:
+  zupari: zupari.html
+last_built: 2027-01-01T10:04Z
 urls:
   reference: https://pedrobtz.github.io/zupari/reference
   article: https://pedrobtz.github.io/zupari/articles
