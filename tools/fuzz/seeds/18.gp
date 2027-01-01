@@ -1,0 +1,1 @@
+bnfinit(x^2+23).cyc

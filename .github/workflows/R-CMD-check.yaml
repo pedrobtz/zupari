@@ -3,10 +3,11 @@ on:
   # push after merge would check the same tree again, in every package at
   # once. Main is checked by the schedule below, which skips a commit it has
   # already checked (README, "Pushes to main").
-  # `labeled`/`unlabeled` so that adding or removing a CI label (`full-ci`,
-  # `ci:minimal`, `skip-ci:<workflow>`) reruns it.
+  # `labeled` so that adding a CI label (`full-ci`, `ci:minimal`,
+  # `skip-ci:<workflow>`) reruns it. Not `unlabeled`: taking a label off must
+  # start nothing.
   pull_request:
-    types: [opened, synchronize, reopened, labeled, unlabeled]
+    types: [opened, synchronize, reopened, labeled]
   # The full set runs weekly and on demand:
   # `gh workflow run R-CMD-check.yaml --ref main`.
   schedule:

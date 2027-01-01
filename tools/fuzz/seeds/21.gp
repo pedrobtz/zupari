@@ -1,0 +1,1 @@
+iferr(1/0,E,errname(E))
