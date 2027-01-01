@@ -14,7 +14,7 @@ with one sub-issue per stage.
 | 1 | [Vendor PARI](#stage-1--vendor-pari) | full | [#3](https://github.com/pedrobtz/zupari/issues/3) | [#14](https://github.com/pedrobtz/zupari/pull/14) | 2027-01-01 |
 | 2 | [Handles and errors](#stage-2--handles-and-errors) | quick | [#4](https://github.com/pedrobtz/zupari/issues/4) | [#16](https://github.com/pedrobtz/zupari/pull/16) | 2027-01-01 |
 | 3 | [Conversion](#stage-3--conversion) | quick | [#5](https://github.com/pedrobtz/zupari/issues/5) | [#17](https://github.com/pedrobtz/zupari/pull/17) | 2027-01-01 |
-| 4 | [Calling any function](#stage-4--calling-any-function) | quick | [#6](https://github.com/pedrobtz/zupari/issues/6) | @PR@ | 2027-01-01 |
+| 4 | [Calling any function](#stage-4--calling-any-function) | quick | [#6](https://github.com/pedrobtz/zupari/issues/6) | [#18](https://github.com/pedrobtz/zupari/pull/18) | 2027-01-01 |
 | 5 | [Interrupts, forks and saving](#stage-5--interrupts-forks-and-saving) | full | [#7](https://github.com/pedrobtz/zupari/issues/7) | | |
 | 6 | [Assurance](#stage-6--assurance) | quick | [#8](https://github.com/pedrobtz/zupari/issues/8) | | |
 | 7 | [Full CI](#stage-7--full-ci) | full | [#9](https://github.com/pedrobtz/zupari/issues/9) | | |
