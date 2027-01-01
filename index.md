@@ -5,8 +5,9 @@ library to R. PARI factors integers, tests primes, and works with
 polynomials, number fields, elliptic curves and L-functions, all in
 exact arithmetic.
 
-**This package is at an early stage.** You can evaluate GP expressions.
-The rest of what is planned does not work yet. The
+**This package is at an early stage.** You can evaluate GP expressions,
+calculate with the results and convert them to R values. Calling a GP
+function by name does not work yet. The
 [roadmap](https://github.com/pedrobtz/zupari/blob/main/.agents/roadmap.md)
 shows what comes next.
 
@@ -29,6 +30,12 @@ library(zupari)
 x <- pari("2^128 + 1")
 pari("factor(2^128 + 1)")
 as.character(x)
+
+# Calculate with it, exactly
+(x - 1) / 3
+
+# An R number, or an error if it would not be exact
+as.double(x - 1)
 ```
 
 Planned, and not there yet:

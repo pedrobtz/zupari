@@ -19,8 +19,12 @@ pari(text)
 
 A handle of class `zupari_gen`, or `NULL`, invisibly, when the
 expression has no value, like a loop. Printing a handle shows its value.
-See
-[`print.zupari_gen()`](https://pedrobtz.github.io/zupari/reference/zupari_gen.md).
+[Arithmetic](https://pedrobtz.github.io/zupari/reference/zupari_ops.md)
+works on it, and
+[as.double()](https://pedrobtz.github.io/zupari/reference/as.double.zupari_gen.md)
+and
+[as.character()](https://pedrobtz.github.io/zupari/reference/zupari_gen.md)
+convert it.
 
 ## Details
 

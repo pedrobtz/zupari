@@ -29,11 +29,12 @@ x
 #> 340282366920938463463374607431768211457
 ```
 
-Arithmetic on a handle is done by PARI too.
+Arithmetic on a handle is done by PARI too, so it stays exact.
 
 ``` r
 
 x - 1
+#> 340282366920938463463374607431768211456
 ```
 
 ## Call any function by name
@@ -68,10 +69,12 @@ power of two, but `x` itself does not fit a double, so it is an error.
 ``` r
 
 as.double(x - 1)
+#> [1] 3.402824e+38
 tryCatch(
   as.double(x),
   zupari_inexact_error = function(e) conditionMessage(e)
 )
+#> [1] "the value is not exactly equal to any double: as.character() gives it in full"
 ```
 
 ## Handle errors from PARI

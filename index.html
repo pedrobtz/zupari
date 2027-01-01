@@ -52,7 +52,7 @@
 <!-- badges: start -->
 
 <p>zupari brings the <a href="https://pari.math.u-bordeaux.fr/" class="external-link">PARI</a> number theory library to R. PARI factors integers, tests primes, and works with polynomials, number fields, elliptic curves and L-functions, all in exact arithmetic.</p>
-<p><strong>This package is at an early stage.</strong> You can evaluate GP expressions. The rest of what is planned does not work yet. The <a href="https://github.com/pedrobtz/zupari/blob/main/.agents/roadmap.md" class="external-link">roadmap</a> shows what comes next.</p>
+<p><strong>This package is at an early stage.</strong> You can evaluate GP expressions, calculate with the results and convert them to R values. Calling a GP function by name does not work yet. The <a href="https://github.com/pedrobtz/zupari/blob/main/.agents/roadmap.md" class="external-link">roadmap</a> shows what comes next.</p>
 <div class="section level2">
 <h2 id="what-is-planned">What is planned<a class="anchor" aria-label="anchor" href="#what-is-planned"></a>
 </h2>
@@ -71,7 +71,13 @@
 <span><span class="co"># Evaluate a GP expression</span></span>
 <span><span class="va">x</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/pari.html">pari</a></span><span class="op">(</span><span class="st">"2^128 + 1"</span><span class="op">)</span></span>
 <span><span class="fu"><a href="reference/pari.html">pari</a></span><span class="op">(</span><span class="st">"factor(2^128 + 1)"</span><span class="op">)</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/base/character.html" class="external-link">as.character</a></span><span class="op">(</span><span class="va">x</span><span class="op">)</span></span></code></pre></div>
+<span><span class="fu"><a href="https://rdrr.io/r/base/character.html" class="external-link">as.character</a></span><span class="op">(</span><span class="va">x</span><span class="op">)</span></span>
+<span></span>
+<span><span class="co"># Calculate with it, exactly</span></span>
+<span><span class="op">(</span><span class="va">x</span> <span class="op">-</span> <span class="fl">1</span><span class="op">)</span> <span class="op">/</span> <span class="fl">3</span></span>
+<span></span>
+<span><span class="co"># An R number, or an error if it would not be exact</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/double.html" class="external-link">as.double</a></span><span class="op">(</span><span class="va">x</span> <span class="op">-</span> <span class="fl">1</span><span class="op">)</span></span></code></pre></div>
 <p>Planned, and not there yet:</p>
 <div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># Call a GP function by name</span></span>

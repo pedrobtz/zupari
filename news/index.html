@@ -42,6 +42,11 @@
 <li>
 <code><a href="../reference/pari_options.html">pari_options()</a></code> sets the size of PARI’s stack, its limit and the precision of real numbers (<a href="https://github.com/pedrobtz/zupari/issues/4" class="external-link">#4</a>).</li>
 <li>An error in PARI is an R condition of class <code>zupari_error</code>, with a subclass named after PARI’s own name for it, such as <code>zupari_e_INV_error</code> (<a href="https://github.com/pedrobtz/zupari/issues/4" class="external-link">#4</a>).</li>
+<li>Arithmetic, comparison, <code><a href="https://rdrr.io/r/base/MathFun.html" class="external-link">abs()</a></code>, <code><a href="https://rdrr.io/r/base/sign.html" class="external-link">sign()</a></code>, <code><a href="https://rdrr.io/r/base/Round.html" class="external-link">floor()</a></code>, <code><a href="https://rdrr.io/r/base/Round.html" class="external-link">ceiling()</a></code> and <code><a href="https://rdrr.io/r/base/Round.html" class="external-link">trunc()</a></code> work on handles, and on a handle with an R number. PARI computes the result, so <code>/</code> gives an exact fraction. A double beyond <code>2^53 - 1</code> is an error, because R may have rounded it: give the number as text (<a href="https://github.com/pedrobtz/zupari/issues/5" class="external-link">#5</a>).</li>
+<li>
+<code><a href="https://rdrr.io/r/base/integer.html" class="external-link">as.integer()</a></code>, <code><a href="https://rdrr.io/r/base/double.html" class="external-link">as.double()</a></code> and <code><a href="https://rdrr.io/r/base/list.html" class="external-link">as.list()</a></code> convert a handle to R values. A number that the R type cannot hold exactly raises <code>zupari_inexact_error</code> (<a href="https://github.com/pedrobtz/zupari/issues/5" class="external-link">#5</a>).</li>
+<li>
+<code><a href="../reference/pari_real.html">pari_real()</a></code> makes a real number from a double or a decimal text, at a precision that you choose (<a href="https://github.com/pedrobtz/zupari/issues/5" class="external-link">#5</a>).</li>
 <li>GP code cannot read or write files, start programs or read environment variables (<a href="https://github.com/pedrobtz/zupari/issues/4" class="external-link">#4</a>).</li>
 </ul></div>
   </main></div>

@@ -80,9 +80,10 @@ printed and parsed again between calls.</p>
 <code class="sourceCode R"><span><span class="va">x</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/pari.html">pari</a></span><span class="op">(</span><span class="va">n</span><span class="op">)</span></span>
 <span><span class="va">x</span></span>
 <span><span class="co">#&gt; 340282366920938463463374607431768211457</span></span></code></pre></div>
-<p>Arithmetic on a handle is done by PARI too.</p>
+<p>Arithmetic on a handle is done by PARI too, so it stays exact.</p>
 <div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">x</span> <span class="op">-</span> <span class="fl">1</span></span></code></pre></div>
+<code class="sourceCode R"><span><span class="va">x</span> <span class="op">-</span> <span class="fl">1</span></span>
+<span><span class="co">#&gt; 340282366920938463463374607431768211456</span></span></code></pre></div>
 </div>
 <div class="section level2">
 <h2 id="call-any-function-by-name">Call any function by name<a class="anchor" aria-label="anchor" href="#call-any-function-by-name"></a>
@@ -109,10 +110,12 @@ two, but <code>x</code> itself does not fit a double, so it is an
 error.</p>
 <div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/double.html" class="external-link">as.double</a></span><span class="op">(</span><span class="va">x</span> <span class="op">-</span> <span class="fl">1</span><span class="op">)</span></span>
+<span><span class="co">#&gt; [1] 3.402824e+38</span></span>
 <span><span class="kw"><a href="https://rdrr.io/r/base/conditions.html" class="external-link">tryCatch</a></span><span class="op">(</span></span>
 <span>  <span class="fu"><a href="https://rdrr.io/r/base/double.html" class="external-link">as.double</a></span><span class="op">(</span><span class="va">x</span><span class="op">)</span>,</span>
 <span>  zupari_inexact_error <span class="op">=</span> <span class="kw">function</span><span class="op">(</span><span class="va">e</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/base/conditions.html" class="external-link">conditionMessage</a></span><span class="op">(</span><span class="va">e</span><span class="op">)</span></span>
-<span><span class="op">)</span></span></code></pre></div>
+<span><span class="op">)</span></span>
+<span><span class="co">#&gt; [1] "the value is not exactly equal to any double: as.character() gives it in full"</span></span></code></pre></div>
 </div>
 <div class="section level2">
 <h2 id="handle-errors-from-pari">Handle errors from PARI<a class="anchor" aria-label="anchor" href="#handle-errors-from-pari"></a>
