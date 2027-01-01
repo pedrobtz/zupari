@@ -1,0 +1,23 @@
+Check a stack allocation before computing where it starts.
+
+For a request larger than the address space below, the pointer wrapped around,
+which is undefined behaviour and lets a compiler drop the check that follows.
+
+Found by the R suite under UBSan. Test: selftest "a request past the address
+space", under UBSan.
+
+--- a/src/kernel/none/level1.h
++++ b/src/kernel/none/level1.h
+@@ -143,10 +143,11 @@ new_chunk(size_t x) /* x is a number of longs */
+ INLINE GEN
+ new_chunk(size_t x) /* x is a number of longs */
+ {
+-  GEN z = ((GEN) avma) - x;
++  GEN z;
+   CHECK_CTRLC
+   if (x > (avma-pari_mainstack->bot) / sizeof(long))
+     new_chunk_resize(x);
++  z = ((GEN) avma) - x;
+   set_avma((pari_sp)z);
+ #ifdef MEMSTEP
+   if (DEBUGMEM>1 && pari_mainstack->memused != DISABLE_MEMUSED) {

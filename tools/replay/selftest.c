@@ -205,6 +205,7 @@ main(void)
   check(zp_run(stack_top, &yes) == ZP_OK && yes, "stack given back");
   check(zp_run(buffers, &left) == ZP_OK && left == 0, "errors leave no buffer behind");
   check(raises("vector(10^7,i,i)", "e_STACK") && gives("1+1", "2"), "stack overflow");
+  check(raises("vectorsmall(10^18)", "e_STACK"), "a request past the address space");
   evaluate("f(n)=1+f(n+1)", &text);
   check(raises("f(1)", "e_MISC") && gives("1+1", "2"),
         "endless recursion");

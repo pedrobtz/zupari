@@ -42,11 +42,12 @@ test_that("definitions stay for the next expression", {
 
 test_that("text in any encoding reaches PARI as UTF-8", {
   word <- "caf\u00e9"
-  latin1 <- iconv(word, "UTF-8", "latin1")
+  # the whole text: paste0() would give UTF-8
+  latin1 <- function(x) iconv(x, "UTF-8", "latin1")
   want <- "Vecsmall([99, 97, 102, 195, 169])"
   expect_identical(gp(paste0("Vecsmall(\"", word, "\")")), want)
-  expect_identical(gp(paste0("Vecsmall(\"", latin1, "\")")), want)
-  expect_identical(gp(paste0("\"", latin1, "\"")), paste0("\"", word, "\""))
+  expect_identical(gp(latin1(paste0("Vecsmall(\"", word, "\")"))), want)
+  expect_identical(gp(latin1(paste0("\"", word, "\""))), paste0("\"", word, "\""))
 })
 
 test_that("a GP string that is not text is given back byte by byte", {

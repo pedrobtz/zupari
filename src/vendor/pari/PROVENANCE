@@ -207,3 +207,13 @@ Patches, in the order applied:
 
   Found by the fuzz harness. Test: selftest "a string that does not end".
 
+
+0018-allocation-check-first.patch
+  Check a stack allocation before computing where it starts.
+
+  For a request larger than the address space below, the pointer wrapped around,
+  which is undefined behaviour and lets a compiler drop the check that follows.
+
+  Found by the R suite under UBSan. Test: selftest "a request past the address
+  space", under UBSan.
+

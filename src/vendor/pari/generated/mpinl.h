@@ -952,10 +952,11 @@ gc_utoipos(pari_sp av, ulong x) { set_avma(av); return utoipos(x); }
 INLINE GEN
 new_chunk(size_t x) /* x is a number of longs */
 {
-  GEN z = ((GEN) avma) - x;
+  GEN z;
   CHECK_CTRLC
   if (x > (avma-pari_mainstack->bot) / sizeof(long))
     new_chunk_resize(x);
+  z = ((GEN) avma) - x;
   set_avma((pari_sp)z);
 #ifdef MEMSTEP
   if (DEBUGMEM>1 && pari_mainstack->memused != DISABLE_MEMUSED) {

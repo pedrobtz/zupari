@@ -40,7 +40,7 @@ test_that("nothing reaches the process's own stdout", {
   on.exit(unlink(script))
   writeLines(c(
     sprintf(".libPaths(%s)", paste(deparse(.libPaths()), collapse = "")),
-    sprintf("loadNamespace('zupari', lib.loc = %s)",
+    sprintf("invisible(loadNamespace('zupari', lib.loc = %s))",
             deparse(dirname(getNamespaceInfo("zupari", "path")))),
     "text <- textConnection('kept', 'w'); sink(text)",
     "zupari::pari('print(\"PAST-R\"); print1(1); warning(2)')",
