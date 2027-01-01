@@ -45,7 +45,7 @@ One row per boundary the package crosses. An oracle knows the answer.
 | Operators on handles           | the same expression as GP text; `gmp` for big integers            | `test-ops.R`, `test-gmp.R` |
 | GP functions called by name    | the same call written as GP text, one per argument signature      | `test-call.R` |
 | Named functions                | the same call written as GP text, and a published value           | `test-functions.R` |
-| Number fields and curves       | LMFDB entries for a fixed list of labels                          | `test-lmfdb.R`, in `coverage.yaml`: not in the tarball |
+| Number fields and curves       | Cremona's tables of elliptic curves and OEIS, as single values     | `test-functions.R` |
 | Integer sequences              | OEIS b-files for a fixed list of A-numbers                        | `test-oeis.R`, in `coverage.yaml`: not in the tarball |
 <!-- markdownlint-enable MD013 -->
 

@@ -149,8 +149,8 @@ not in the tarball:
 `test-call.R` calls one function of each argument signature that the library has. The
 list is `tests/testthat/data/signatures.tsv`, and `signatures-unsupported.tsv` has the
 others with a reason. A new release of PARI that brings a new signature fails the
-test until it is in one of them. `tests/testthat/published/` has values of OEIS and LMFDB,
-whose licences keep them out of the tarball, so R CMD check skips those tests.
+test until it is in one of them. `tests/testthat/published/` has values of OEIS,
+whose licence keeps them out of the tarball, so R CMD check skips `test-oeis.R`.
 
 `tools/fuzz/harness.c` fuzzes GP text: an exact value must equal the value of its
 own text. `tools/alloc-exercise.R` is what `alloc-failure.yaml` runs, once for each

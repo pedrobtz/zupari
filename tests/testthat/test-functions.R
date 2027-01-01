@@ -3,7 +3,9 @@
 #   OEIS: The On-Line Encyclopedia of Integer Sequences, https://oeis.org/
 #   AS: Abramowitz and Stegun, Handbook of Mathematical Functions
 #   PARI: the examples in PARI's own User's Guide, usersch3.tex of 2.19.1
-#   LMFDB: The L-functions and Modular Forms Database, https://www.lmfdb.org/
+#   ecdata: J. E. Cremona's tables of elliptic curves, Artistic License 2.0,
+#     https://github.com/JohnCremona/ecdata at commit 6fedd3ab, files allbsd and
+#     aplist for conductors below 10000, read on 2027-01-01
 
 test_that("pari_gcd() and pari_lcm()", {
   # Euclid's algorithm in Knuth, The Art of Computer Programming 2, 4.5.2
@@ -137,9 +139,17 @@ test_that("pari_polroots()", {
 
 test_that("pari_bnfinit()", {
   # the class number of Q(sqrt(-163)) is 1, and of Q(sqrt(-23)) 3: OEIS A014599
-  # and A006203
+  # and A006203. Of Q(sqrt(-21)) it is 4: OEIS A000924
   expect_gp(pari_get(pari_bnfinit("x^2 + 163"), "no"), "1")
   expect_gp(pari_get(pari_bnfinit("x^2 + 23"), "no"), "3")
+  expect_gp(pari_get(pari_bnfinit("x^2 + 21"), "no"), "4")
+  # the fundamental unit of Q(sqrt(5)) is the golden ratio, and the regulator its
+  # logarithm: OEIS A002390
+  expect_agrees(
+    pari_get(pari_bnfinit("x^2 - 5"), "reg"),
+    "0.4812118250596034474977589134243684231",
+    "Q(sqrt(5))"
+  )
   for (flag in 0:1) {
     pari("setrand(1)")
     field <- as.character(pari_bnfinit("x^3 - 2", flag))
@@ -154,11 +164,19 @@ test_that("pari_bnfinit()", {
 })
 
 test_that("pari_ellinit()", {
-  # LMFDB 11.a2 and 37.a1
-  curve <- pari_ellinit(c(0, -1, 1, -10, -20))
-  expect_gp(pari_get(curve, "disc"), "-161051")
-  expect_gp(pari_get(curve, "j"), "-122023936/161051")
-  expect_gp(pari_get(pari_ellinit(c(0, 0, 1, -1, 0)), "disc"), "37")
+  # the discriminant and j by their definition, in R's own arithmetic
+  a <- c(0, -1, 1, -10, -20)
+  b2 <- a[1]^2 + 4 * a[2]
+  b4 <- 2 * a[4] + a[1] * a[3]
+  b6 <- a[3]^2 + 4 * a[5]
+  b8 <- a[1]^2 * a[5] + 4 * a[2] * a[5] - a[1] * a[3] * a[4] + a[2] * a[3]^2 - a[4]^2
+  disc <- -b2^2 * b8 - 8 * b4^3 - 27 * b6^2 + 9 * b2 * b4 * b6
+  curve <- pari_ellinit(a)
+  expect_gp(pari_get(curve, "disc"), sprintf("%.0f", disc))
+  expect_gp(
+    pari_get(curve, "j"),
+    sprintf("%.0f / %.0f", (b2^2 - 24 * b4)^3, disc)
+  )
   expect_gp(curve, "ellinit([0, -1, 1, -10, -20])")
   expect_gp(pari_ellinit(c(1, 2), 7), "ellinit([1, 2], 7)")
   expect_gp(pari_ellinit("[1, 2]", domain = "Mod(1, 7)"), "ellinit([1, 2], Mod(1, 7))")
@@ -166,6 +184,38 @@ test_that("pari_ellinit()", {
   expect_gp(pari_ellinit(c(0, 0)), "[]")
   # needs PARI's database of curves, which is not there
   expect_error(pari_ellinit('"11a1"'), class = "zupari_error")
+})
+
+test_that("elliptic curves have the invariants of Cremona's tables", {
+  # ecdata: 11a1, 37a1 and 389a1, of rank 0, 1 and 2
+  curves <- list(
+    list("[0,-1,1,-10,-20]", "11", 0L, "5", "1.26920930427955", "0.253841860855911"),
+    list("[0,0,1,-1,0]", "37", 1L, "1", "5.98691729246392", "0.305999773834052"),
+    list("[0,1,1,-2,0]", "389", 2L, "1", "4.98042512171011", "0.759316500288427")
+  )
+  for (row in curves) {
+    names(row) <- c("curve", "conductor", "rank", "torsion", "period", "value")
+    curve <- pari_ellinit(row$curve)
+    expect_gp(as.list(pari_call("ellglobalred", curve))[[1]], row$conductor)
+    expect_gp(as.list(pari_call("elltors", curve))[[1]], row$torsion)
+    # the order of the zero at 1, and L^(r)(E, 1) / r!
+    found <- as.list(pari_call("ellanalyticrank", curve))
+    expect_gp(found[[1]], as.character(row$rank))
+    value <- found[[2]] / pari_call("factorial", row$rank)
+    expect_agrees(value, row$value, row$curve)
+    # the real period, for one or two real components
+    omega <- as.list(pari_get(curve, "omega"))[[1]]
+    parts <- if (pari_get(curve, "disc") > 0) 2 else 1
+    expect_agrees(omega * parts, row$period, row$curve)
+  }
+  # the traces of Frobenius of 389a1, at the primes below 30
+  ap <- c("-2", "-2", "-3", "-5", "-4", "-3", "-6", "5", "-4", "-6")
+  ours <- vapply(
+    as.list(pari_primes(10)),
+    function(p) as.character(pari_call("ellap", "ellinit([0,1,1,-2,0])", p)),
+    ""
+  )
+  expect_identical(ours, ap)
 })
 
 test_that("each named function has the name and the arguments of GP", {

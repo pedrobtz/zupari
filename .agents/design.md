@@ -443,15 +443,17 @@ derived work, so `zupari` is `GPL (>= 2)`. Consequences:
   installed, in CI only.
 - **Number theory results:** the outputs of PARI's own test suite
   (`src/test/32` or `64`), replayed through `pari()`.
-- **Curves and fields:** LMFDB entries for a fixed list of labels, stored
-  as text.
+- **Curves and fields:** single values from J. E. Cremona's tables of elliptic
+  curves, and class numbers and a regulator from OEIS, in `test-functions.R`.
 - **Sequences:** OEIS b-files for a fixed list of A-numbers.
 - **Licence of these values,** decided 2027-01-01: OEIS is CC BY-SA 4.0, which a
-  package under GPL version 2 or later cannot take in. LMFDB's licence could not be
-  read by a program. Both stay in the repository, in `tests/testthat/published/`, and
-  out of the tarball. Their tests are skipped where the files are absent, which
-  includes R CMD check. Single values, cited in `test-functions.R`, are checked
-  everywhere.
+  package under GPL version 2 or later cannot take in. Its values stay in the
+  repository, in `tests/testthat/published/`, and out of the tarball. Their test is
+  skipped where the file is absent, which includes R CMD check. Cremona's tables
+  have the Artistic License 2.0. Single values, cited in `test-functions.R`, are
+  checked everywhere.
+- **No LMFDB,** decided 2027-01-01: its licence could not be confirmed, because its
+  page asks for a browser, so none of its data is in the repository.
 - **The embedding (§5):** scripted failures: an error in a nested call, an
   interrupt mid-factorisation, stack growth to the limit, fork, save and
   load, unload with live handles.

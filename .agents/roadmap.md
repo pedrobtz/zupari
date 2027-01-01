@@ -322,8 +322,8 @@ have an R function of their own.
   quoted text reaching a function that needs it, in `test-call.R`.
 - Refusals: an unknown name, a wrong number of arguments and a blocked
   function raise their class, in `test-call.R`.
-- Number fields and curves: LMFDB entries for a fixed list of labels, in
-  `test-lmfdb.R`.
+- Number fields and curves: single values from Cremona's tables and OEIS, in
+  `test-functions.R`.
 - Sequences: OEIS b-files for a fixed list of A-numbers, in `test-oeis.R`.
 
 **Exit criteria.**
@@ -334,12 +334,13 @@ have an R function of their own.
 
 **Deviations.**
 
-- 2027-01-01: the values of OEIS and LMFDB are not in the tarball, for their licences
-  (design §9), so R CMD check skips `test-oeis.R` and `test-lmfdb.R`. They run from a
-  checkout: in `coverage.yaml` and in `devtools::test()`.
-- 2027-01-01: LMFDB began to ask for a browser during the download, so one field of the
-  list and the page with its licence were not fetched. Nothing was done to get past
-  it. Six curves and five fields are in the list.
+- 2027-01-01: the values of OEIS are not in the tarball, for their licence (design
+  §9), so R CMD check skips `test-oeis.R`. It runs from a checkout: in `coverage.yaml`
+  and in `devtools::test()`.
+- 2027-01-01: LMFDB is not used, although the plan named it. Its licence could not be
+  confirmed: the page that states it asks for a browser, and nothing was done to get
+  past that. Three curves of Cremona's tables, and three class numbers and a regulator
+  of OEIS, take its place. No published value checks a field of degree above 2.
 - 2027-01-01: this stage patches PARI. Calling functions by name under the address
   sanitizer found `plotcopy()` reading past the end of an object (0019), and GP's
   `call()` reaching helpers that do not check their arguments (0020).
