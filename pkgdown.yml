@@ -3,7 +3,7 @@ pkgdown: 2.2.1
 pkgdown_sha: ~
 articles:
   zupari: zupari.html
-last_built: 2027-01-01T10:04Z
+last_built: 2027-01-01T10:13Z
 urls:
   reference: https://pedrobtz.github.io/zupari/reference
   article: https://pedrobtz.github.io/zupari/articles
