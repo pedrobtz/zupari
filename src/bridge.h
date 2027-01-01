@@ -20,13 +20,32 @@ typedef enum {
   ZP_NO_MEMORY
 } zp_status;
 
+typedef struct {
+  size_t stack;     /* bytes of PARI's stack at the start of an entry */
+  size_t stack_max; /* bytes it may grow to; 0: no growth */
+  int precision;    /* decimal digits of a real number */
+} zp_options;
+
 /* Start PARI with a stack of `stack` bytes that may grow to `stack_max` (0: no
- * growth). Installs no signal handler. Starting twice is ZP_OK and changes
- * nothing. */
+ * growth), or with the defaults if both are 0. Installs no signal handler, and
+ * turns PARI's `secure` on. Starting twice is ZP_OK and changes nothing. */
 zp_status zp_start(size_t stack, size_t stack_max);
 
-/* Free everything PARI holds. Safe when PARI is not running. */
+/* Free everything PARI holds, every handle included. Safe when PARI is not
+ * running. */
 void zp_stop(void);
+
+/* The options in force, or the defaults before the start. PARI rounds
+ * stack_max up to whole pages, and lowers it when the system refuses. */
+zp_options zp_get_options(void);
+
+/* Change them, or start with them. Every handle stays valid. */
+zp_status zp_set_options(zp_options wanted);
+
+/* Bytes of C stack that the caller has left, for the next entry only. PARI
+ * raises an error before it has used them. Without this, or with 0, PARI
+ * assumes that the whole of the system's limit is there. */
+void zp_c_stack(size_t room);
 
 /* Every entry goes through this: call body(data) with PARI's errors caught,
  * and give PARI its whole stack back afterwards, whatever happened. `body` may
@@ -34,8 +53,16 @@ void zp_stop(void);
  * it copies what must survive off the PARI stack. */
 zp_status zp_run(void (*body)(void *), void *data);
 
-/* Evaluate GP source text. *text is the printed value, "" for none. */
-zp_status zp_eval(const char *code, const char **text);
+/* Evaluate GP source text. *value becomes a handle: a copy on the heap, which
+ * the caller owns and gives to zp_free(). NULL after an error, and for source
+ * text that has no value. */
+zp_status zp_eval(const char *code, void **value);
+
+/* The value as GP source text, in full. */
+zp_status zp_text(void *value, const char **text);
+
+/* Free a handle. Keeps the strings below valid. */
+void zp_free(void *value);
 
 /* PARI's version, such as "2.19.1". Asks the running library. */
 zp_status zp_version(const char **text);
@@ -44,7 +71,11 @@ zp_status zp_version(const char **text);
 const char *zp_error_name(void);
 const char *zp_error_message(void);
 
+/* What the last entry printed: to its output, and to its error stream. */
+const char *zp_output(void);
+const char *zp_error_output(void);
+
 /* Every string returned above belongs to the bridge and is valid until the
- * next zp_ call. */
+ * next entry: zp_start(), zp_set_options() or a function that calls zp_run(). */
 
 #endif

@@ -6,6 +6,11 @@
 
 #include <signal.h>
 
+#ifdef _WIN32
+#  include <windows.h>
+#  include <psapi.h>
+#endif
+
 #include "pari.h"
 #include "paripriv.h"
 
@@ -23,11 +28,26 @@ check(int ok, const char *what)
   fprintf(stderr, "%s %s\n", ok ? "ok  " : "FAIL", what);
 }
 
+/* The value of code as text. */
+static zp_status
+evaluate(const char *code, const char **text)
+{
+  void *value;
+  zp_status status = zp_eval(code, &value);
+  *text = "";
+  if (value)
+  {
+    status = zp_text(value, text);
+    zp_free(value);
+  }
+  return status;
+}
+
 static int
 gives(const char *code, const char *want)
 {
   const char *text;
-  zp_status status = zp_eval(code, &text);
+  zp_status status = evaluate(code, &text);
   if (status == ZP_OK && !strcmp(text, want)) return 1;
   fprintf(stderr, "  %s: status %d, \"%s\", %s %s\n", code, (int)status, text,
           zp_error_name(), zp_error_message());
@@ -38,7 +58,7 @@ static int
 raises(const char *code, const char *name)
 {
   const char *text;
-  zp_status status = zp_eval(code, &text);
+  zp_status status = evaluate(code, &text);
   if (status == ZP_ERROR && !strcmp(zp_error_name(), name)) return 1;
   fprintf(stderr, "  %s: status %d, \"%s\", %s %s\n", code, (int)status, text,
           zp_error_name(), zp_error_message());
@@ -59,7 +79,7 @@ nested(void *data)
 {
   const char *text;
   (void)data;
-  nested_status = zp_eval("1", &text);
+  nested_status = evaluate("1", &text);
 }
 
 static void *huge; /* not local: a compiler drops a malloc() no one reads */
@@ -76,13 +96,45 @@ buffers(void *data) { *(long *)data = (long)pari_buffers_count(); }
 static void
 stack_top(void *data) { *(int *)data = avma == pari_mainstack->top; }
 
-static void
-temporary_name(void *data)
+static int
+contains(const char *s, const char *part) { return strstr(s, part) != NULL; }
+
+/* Free handles in an order of their own, and look at the others. */
+static int
+handles(void)
 {
-  char *s = pari_unique_filename("zupari");
-  *(int *)data = *s != 0;
-  remove(s);
-  pari_free(s);
+  enum { N = 60 };
+  void *h[N];
+  char want[64];
+  const char *text;
+  int i, k, good = 1;
+  for (i = 0; i < N; i++)
+  {
+    snprintf(want, sizeof(want), "[%d,x^%d+1/3,[\"%d\"]]", i, i+1, i);
+    if (zp_eval(want, &h[i]) != ZP_OK || !h[i]) return 0;
+  }
+  for (k = 0; k < N; k++)
+  {
+    i = 37*k % N; /* 37 and N have no common factor */
+    snprintf(want, sizeof(want), "[%d, x%s%.0d + 1/3, [\"%d\"]]", i,
+             i? "^": "", i? i+1: 0, i);
+    good = good && zp_text(h[i], &text) == ZP_OK && !strcmp(text, want);
+    if (!good) fprintf(stderr, "  %s, not %s\n", text, want);
+    zp_free(h[i]);
+    good = good && gives("vector(1000,i,i^2)[1000]", "1000000");
+  }
+  return good;
+}
+
+static size_t
+in_use(void)
+{ /* memory this process has asked for */
+#ifdef _WIN32
+  PROCESS_MEMORY_COUNTERS m;
+  if (GetProcessMemoryInfo(GetCurrentProcess(), &m, sizeof(m)))
+    return m.PagefileUsage;
+#endif
+  return 0;
 }
 
 #ifndef _WIN32
@@ -99,6 +151,21 @@ host_still_handles(int sig)
 int
 main(void)
 {
+  static const char *files[] = {
+    "read(\"selftest.secret\")", "read(\"./selftest.secret\")", "read()",
+    "readvec(\"selftest.secret\")", "readstr(\"selftest.secret\")",
+    "\\r selftest.secret", "fileopen(\"selftest.secret\")",
+    "fileopen(\"selftest.secret\",\"r\")",
+    "fileopen(\"marker\",\"w\")", "fileopen(\"selftest.secret\",\"a\")",
+    "write(\"marker\",1)", "write1(\"selftest.secret\",1)",
+    "writetex(\"marker\",1)", "writebin(\"marker\",1)",
+    "writebin(\"selftest.secret\")", "\\l marker", "default(log,1)",
+    "default(log,3)", "psplothraw([1,2],[1,2])", "psploth(x=0,1,x)",
+    "iferr(read(\"selftest.secret\"),E,error(E))"
+  };
+  char line[64];
+  void *value;
+  zp_options o;
   const char *text;
   int i, yes = 0, good = 1;
   long left = 1;
@@ -107,7 +174,7 @@ main(void)
 
   if (!freopen("selftest.stdout", "w", stdout)) return 99;
 
-  check(zp_eval("1", &text) == ZP_NOT_STARTED, "not started");
+  check(evaluate("1", &text) == ZP_NOT_STARTED, "not started");
   zp_stop();
   check(1, "stop before start");
 
@@ -134,16 +201,18 @@ main(void)
   check(zp_run(stack_top, &yes) == ZP_OK && yes, "stack given back");
   check(zp_run(buffers, &left) == ZP_OK && left == 0, "errors leave no buffer behind");
   check(raises("vector(10^7,i,i)", "e_STACK") && gives("1+1", "2"), "stack overflow");
-  zp_eval("f(n)=1+f(n+1)", &text);
+  evaluate("f(n)=1+f(n+1)", &text);
   check(raises("f(1)", "e_MISC") && gives("1+1", "2"),
         "endless recursion");
-  check(zp_eval("allocatemem(20000000)", &text) == ZP_RESIZED && gives("1+1", "2"),
+  check(evaluate("allocatemem(20000000)", &text) == ZP_RESIZED && gives("1+1", "2"),
         "stack resized");
   check(zp_run(nested, NULL) == ZP_OK && nested_status == ZP_BUSY, "nested call refused");
   check(zp_run(huge_realloc, NULL) == ZP_ERROR && PARI_SIGINT_block == 0,
         "a failed realloc leaves interrupts unblocked");
 
-  /* blocked: no program, no foreign code, nothing of the host's environment */
+  /* blocked: no program, no foreign code, nothing of the host's environment.
+   * Compiled out, which shows with `secure` off; then with both barriers. */
+  GP_DATA->secure = 0;
   check(raises("system(\"echo > marker\")", "e_ARCH"), "blocked: system");
   check(raises("extern(\"echo > marker\")", "e_ARCH"), "blocked: extern");
   check(raises("externstr(\"echo > marker\")", "e_ARCH"), "blocked: externstr");
@@ -157,7 +226,32 @@ main(void)
   check(raises("alarm(1,1)", "e_ARCH"), "blocked: alarm around code");
 
   check(raises("input()", "e_MISC"), "input: no terminal to wait for");
-  check(zp_run(temporary_name, &yes) == ZP_OK && yes, "name of a temporary file");
+
+  /* files: nothing is read, written or looked up */
+  f = fopen("selftest.secret", "w"); fputs("\"SECRET\"\n", f); fclose(f);
+  for (i = 0, good = 1; i < (int)(sizeof(files)/sizeof(*files)); i++)
+  {
+    good = raises(files[i], "e_ARCH") && good;
+    good = good && !contains(zp_error_message(), "SECRET")
+      && !contains(zp_output(), "SECRET");
+  }
+  check(good, "files: refused");
+  f = fopen("selftest.secret", "r");
+  good = fread(line, 1, sizeof(line), f) == 9 && !memcmp(line, "\"SECRET\"\n", 9);
+  fclose(f); remove("selftest.secret");
+  check(good && !exists("marker"), "files: none changed or made");
+  GP_DATA->secure = 1;
+  check(raises("extern(\"echo > marker\")", "e_MISC")
+        && raises("install(\"addii\",\"GG\")", "e_MISC"), "blocked: by secure too");
+  check(gives("default(path,\"~:$HOME\");default(path)", "\"~:$HOME\"")
+        && gives("default(datadir,\"~\");default(datadir)", "\"~\""),
+        "files: no home directory");
+  check(raises("default(secure,0)", "e_MISC") && gives("default(secure)", "1")
+        && raises("default(logfile,\"marker\")", "e_MISC")
+        && raises("default(psfile,\"marker\")", "e_MISC"),
+        "secure is on and stays on");
+
+  check(handles(), "handles freed in any order");
 
   /* streams: PARI prints, and nothing reaches the process's stdout */
   check(gives("print(\"leak\");printf(\"%d\",1);warning(\"leak\");1", "1"),
@@ -166,14 +260,51 @@ main(void)
   f = fopen("selftest.stdout", "r");
   fseek(f, 0, SEEK_END); size = ftell(f); fclose(f);
   check(size == 0, "streams: stdout untouched");
+  check(zp_eval("print(\"a\");print1([1,2]);warning(\"b\");1/0", &value) == ZP_ERROR
+        && !value && !strncmp(zp_output(), "a\n[1, 2]", 8)
+        && contains(zp_error_output(), "b"), "streams: collected, before an error too");
+  check(zp_eval("default(linewrap,60);default(linewrap,0);print(1)", &value) == ZP_OK
+        && contains(zp_output(), "1\n"), "streams: after line wrapping");
+
+  /* the C stack */
+  for (i = 0, good = 1; i < 3; i++)
+  {
+    zp_c_stack(i == 0 ? 1 : 200000 * i);
+    good = raises("f(1)", "e_MISC") && good;
+  }
+  check(good && gives("1+1", "2"), "a small C stack");
+  good = raises("v=[t];for(i=1,24,v=subst(v,t,v));v", "e_MISC");
+  good = raises("v=[t];for(i=1,24,v=subst(v,t,v));Str(v)", "e_MISC") && good;
+  good = raises("v=[t];for(i=1,24,v=subst(v,t,v));v==v+0", "e_MISC") && good;
+  check(good && gives("kill(v)", ""), "deep values");
 
   for (i = 0, good = 1; i < 3; i++)
   {
     zp_stop();
-    good = good && zp_eval("1", &text) == ZP_NOT_STARTED
+    good = good && evaluate("1", &text) == ZP_NOT_STARTED
       && zp_start(4000000, 64000000) == ZP_OK && gives("bnfinit(x^2+23).no", "3");
   }
   check(good, "stop and start again");
+  /* options */
+  o = zp_get_options();
+  check(o.stack == 4000000 && o.stack_max >= 64000000 && o.stack_max < 64100000
+        && o.precision == 38, "options in force");
+  zp_eval("[x^2+1/3,Pi]", &value);
+  o.stack = 1000000; o.stack_max = 4000000000; o.precision = 50;
+  size = (long)in_use();
+  check(zp_set_options(o) == ZP_OK && zp_text(value, &text) == ZP_OK
+        && !strncmp(text, "[x^2 + 1/3, 3.14159", 19), "options changed, handle kept");
+  check((long)in_use() - size < 100000000, "memory of the largest stack");
+  zp_free(value);
+  check(gives("Pi", "3.1415926535897932384626433832795028841971693993751"),
+        "precision");
+  check(zp_get_options().stack == 1000000
+        && zp_get_options().stack_max >= 4000000000, "options read back");
+  o.stack_max = ~(size_t)0 / 64;
+  check(zp_set_options(o) == ZP_OK && zp_get_options().stack_max < o.stack_max
+        && gives("1+1", "2"), "a stack no system has");
+  o.stack = 4000000; o.stack_max = 64000000; o.precision = 38;
+  check(zp_set_options(o) == ZP_OK && gives("1+1", "2"), "options set back");
   check(gives("#vector(10^6,i,i)", "1000000"), "stack grows up to its limit");
   check(raises("vector(10^7,i,i)", "e_STACK") && gives("1+1", "2"), "limit of growth");
 #ifndef _WIN32
