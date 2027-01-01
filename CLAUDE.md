@@ -30,8 +30,10 @@ this file. It records the RFC it came from.
 
 ## Current state
 
-PARI is vendored and compiles on all platforms. R can ask only for its version
-(`pari_version()`). The roadmap in [`.agents/roadmap.md`](.agents/roadmap.md) takes
+PARI is vendored and compiles on all platforms. `pari()` evaluates GP text and
+returns a handle, which prints and converts to text. `pari_options()` sets the
+stack and the precision. Other conversions, operators, `pari_call()` and the named
+functions do not exist yet. The roadmap in [`.agents/roadmap.md`](.agents/roadmap.md) takes
 it to v0.1.0.
 
 ## Versions and dependents
@@ -53,6 +55,8 @@ tools/replay/run.sh                       # PARI's test suite, 3-4 minutes
 tools/replay/run.sh galois lfun           # some files of it
 tools/ci/check-symbols.sh tools/replay/build
 bash tools/ci/platform.sh macos           # what CI runs on each system
+FUZZ_CC=clang FUZZ_CFLAGS="-g -O1 -fsanitize=address,undefined" \
+  FUZZ_OUT=<dir> tools/fuzz/build.sh      # the library for tools/fuzz/harness.c
 ```
 
 For sanitizers, add `BUILD=build-san SAN="-fsanitize=address,undefined"` to
@@ -60,6 +64,9 @@ For sanitizers, add `BUILD=build-san SAN="-fsanitize=address,undefined"` to
 clang, also add `-fno-sanitize=function`. `import.sh` and `verify` download the
 tarball; `import.sh -t <file>` and `verify <file>` use a copy. Do not import
 while a replay runs: it rewrites the corpus.
+
+Apple's clang has no libFuzzer. Compile `tools/fuzz/harness.c` with `-DSTANDALONE`
+there, and give it files to replay, such as a finding of `fuzz.yaml`.
 
 ## Architecture
 
@@ -69,12 +76,14 @@ The native layer is C in three parts that do not mix:
 - `src/bridge.c`: the one caller of PARI. It includes PARI's headers and no R
   header. `src/bridge.h` is its interface in plain C types, without `long`,
   which PARI redefines on Windows x64.
-- `src/init.c`, `src/version.c`: the `.Call` routines. They include R's headers
-  and `bridge.h`, and no PARI header.
+- `src/init.c`, `src/gen.c`: the `.Call` routines. They include R's headers
+  and `bridge.h`, and no PARI header. Each returns `list(value, error)`, and
+  `reply()` in `R/errors.R` raises the error, so nothing in C jumps.
 
 Every entry into PARI goes through `zp_run()`: it catches PARI's errors, gives
 the PARI stack back on every exit and refuses a nested call. So R's jumps and
-PARI's jumps never cross. The bridge links without R, and `tools/replay/`
+PARI's jumps never cross. What PARI prints is collected in the bridge and sent to
+R after the call, also when it fails. The bridge links without R, and `tools/replay/`
 tests it that way.
 
 `src/Makevars.in` and `src/Makevars.win` list the vendored objects and are
@@ -96,8 +105,14 @@ embedding PARI, and each one needs a test.
   the heap before the stack is reset. Otherwise handles point at reused memory.
 - **R's `SIGINT` handler comes back on every exit**, errors included. PARI's
   handler is installed only for the duration of a call.
+- **A handle exists before its value.** `gen.c` makes the external pointer and its
+  finalizer first, then asks PARI, so a failed R allocation leaks no clone.
+- **PARI gets the room that is left on R's C stack,** from `Cstack_info()`, at
+  each entry (`zp_c_stack()`). Without it, recursion deep inside R ends the
+  process. Code that walks a value needs the check of patch 0013.
 - **`default(secure, 1)` is set at start-up and `cb_pari_ask_confirm` stays
-  unset.** Otherwise a GP string can run shell commands.
+  unset.** It is the second barrier: shell, files and environment are compiled
+  out by patches 0004 and 0012.
 - **Never round silently.** A conversion that is not exact raises
   `zupari_inexact_error`.
 - **A PARI `long` is 64 bits everywhere.** On Windows x64 `long` becomes
@@ -117,6 +132,10 @@ not in the tarball:
   A mismatch is never a reason. The only normalisations are the line with the
   total time and carriage returns.
 - `selftest.c` checks what `bridge.h` and the patches promise.
+
+`tools/fuzz/harness.c` fuzzes GP text: an exact value must equal the value of its
+own text. `tools/alloc-exercise.R` is what `alloc-failure.yaml` runs, once for each
+allocation it makes fail.
 
 `tests/testthat.R` runs the tests of each file in random order when
 `CI` or `NOT_CRAN` is set, and prints its seed. `ZUPARI_TEST_SEED` repeats an
@@ -147,6 +166,7 @@ the others to `@v1`.
 | `platforms.yaml` | the same: `tools/ci/platform.sh` on Ubuntu, macOS and Windows; Ubuntu repeats the replay under sanitizers |
 | `vendor.yaml` | the same: `tools/vendor/verify` |
 | `assurance.yaml` | `full-ci` being added, Saturdays and dispatch |
+| `gctorture.yaml`, `fuzz.yaml`, `alloc-failure.yaml` | Saturdays and dispatch |
 | `coverage.yaml` | Saturdays and dispatch |
 | `pkgdown.yaml` | a push to main, a release and dispatch |
 | `cran-release.yaml` | a push to main that changes `CRAN-SUBMISSION`, and dispatch |

@@ -10,8 +10,8 @@ zupari brings the [PARI](https://pari.math.u-bordeaux.fr/) number theory
 library to R. PARI factors integers, tests primes, and works with polynomials,
 number fields, elliptic curves and L-functions, all in exact arithmetic.
 
-**This package is at an early stage. It has no functions yet, and nothing
-below works.** The [roadmap](https://github.com/pedrobtz/zupari/blob/main/.agents/roadmap.md)
+**This package is at an early stage.** You can evaluate GP expressions. The rest
+of what is planned does not work yet. The [roadmap](https://github.com/pedrobtz/zupari/blob/main/.agents/roadmap.md)
 shows what comes next.
 
 ## What is planned
@@ -22,27 +22,28 @@ shows what comes next.
 - Values stay in PARI until you ask for an R value. If that value would not be
   exact, you get an error, not a rounded number.
 
-## Planned use
-
-These examples show the plan. They do not run today.
+## Use
 
 ``` r
 library(zupari)
 
 # Evaluate a GP expression
 x <- pari("2^128 + 1")
+pari("factor(2^128 + 1)")
+as.character(x)
+```
 
+Planned, and not there yet:
+
+``` r
 # Call a GP function by name
 pari_call("isprime", x)
 pari_call("factor", x)
-
-# Convert to R
-as.character(x)
 ```
 
 ## Installation
 
-The development version installs from GitHub, but it is still empty:
+The development version installs from GitHub:
 
 ``` r
 # install.packages("pak")

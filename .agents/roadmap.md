@@ -211,6 +211,25 @@ and nothing PARI does wrong can take R down.
 - Rows for the handle, the stack limit and GP text are in
   `.agents/assurance.md`.
 
+**Deviations.**
+
+- 2027-01-01: three more files of the corpus are compared after a recorded
+  change, because `read()`, `write()` and `install()` are refused
+  (`tools/replay/exceptions.tsv`).
+- 2027-01-01: the round trip of the fuzz harness leaves out values whose text is
+  not their source: real numbers, finite-field elements, closures, and
+  polynomials with vectors as coefficients.
+- 2027-01-01: Apple's clang has no libFuzzer, so the harness ran here with a
+  driver of random mutations under the same sanitizers. Coverage-guided fuzzing
+  starts with `fuzz.yaml`.
+
+**Found here for later stages.**
+
+- Stage 5: a finalizer runs at exit and can run after `dyn.unload()`. Handles need
+  to know which start of PARI they belong to, because `zp_stop()` frees them all.
+- Stage 5: nothing interrupts a computation yet. Ctrl-C waits for its end.
+- Stage 6: the fuzz job reports reach for `src/bridge.c` only; no floor is set.
+
 **Design.** [§4](design.md#4-public-r-api-proposed),
 [§5](design.md#5-embedding-pari-in-r).
 
