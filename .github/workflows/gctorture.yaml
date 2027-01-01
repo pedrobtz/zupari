@@ -1,0 +1,36 @@
+# The suite with a garbage collection forced at every 10th allocation. The
+# package's own calls get one at every allocation in test-handles.R. Never
+# on a pull request (.agents/roadmap.md, "CI plan"): dispatch it on a branch
+# that changes PROTECTs, finalizers or handles.
+on:
+  schedule:
+    - cron: "37 7 * * 6"
+  workflow_dispatch:
+
+name: gctorture
+
+permissions:
+  contents: read
+
+jobs:
+  gctorture:
+    uses: pedrobtz/r-actions/.github/workflows/gctorture.yml@v1
+    with:
+      step: 10
+      shards: 2
+      # A skip gone wrong must not leave a green run that tortured nothing.
+      min-tests: 40
+      env: |
+        MAKEFLAGS=-j4
+      timeout-minutes: 120
+
+  # Keeps one issue open while the scheduled run is red.
+  report:
+    needs: gctorture
+    if: ${{ always() && github.event_name == 'schedule' && needs.gctorture.result != 'skipped' }}
+    permissions:
+      issues: write
+    uses: pedrobtz/r-actions/.github/workflows/report.yml@94a63c398420183b61fd587e46122cc385d5f72e # v1.64.1
+    with:
+      name: gctorture
+      result: ${{ needs.gctorture.result }}

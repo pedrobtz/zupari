@@ -74,6 +74,22 @@ win32_set_codepage(void)
   SetConsoleOutputCP( GetACP() );
 }
 
+/* PARI's stack: size bytes of address space, and the part of it in use */
+void *
+win32_stack_reserve(size_t size)
+{ return VirtualAlloc(NULL, size, MEM_RESERVE, PAGE_NOACCESS); }
+
+int
+win32_stack_commit(void *from, size_t size)
+{ return VirtualAlloc(from, size, MEM_COMMIT, PAGE_READWRITE) != NULL; }
+
+int
+win32_stack_decommit(void *from, size_t size)
+{ return VirtualFree(from, size, MEM_DECOMMIT) != 0; }
+
+void
+win32_stack_release(void *s) { (void)VirtualFree(s, 0, MEM_RELEASE); }
+
 extern int win32ctrlc, win32alrm;
 static HANDLE hTimerQueue = NULL;
 

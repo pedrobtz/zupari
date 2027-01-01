@@ -22,11 +22,11 @@ call to r-actions.
 | sanitizers    | done   | native-checks.yaml |
 | valgrind      | done   | native-checks.yaml |
 | rchk          | done   | native-checks.yaml |
-| gctorture     | gap #4 |       |
+| gctorture     | done   | gctorture.yaml |
 | analyzers     | done   | native-checks.yaml |
-| alloc-failure | gap #4 |       |
+| alloc-failure | done   | alloc-failure.yaml |
 | mutation      | gap #8 |       |
-| fuzz          | gap #4 |       |
+| fuzz          | done   | fuzz.yaml |
 | fuzz-reach    | gap #8 |       |
 
 ## Boundaries
@@ -38,8 +38,8 @@ One row per boundary the package crosses. An oracle knows the answer.
 | Boundary                       | Oracle                                                            | Carried by |
 | ------------------------------ | ----------------------------------------------------------------- | ---------- |
 | PARI's algorithms, as imported | upstream's expected output, `src/test/32`, file by file           | `tools/replay/run.sh`, in `platforms.yaml` |
-| GP source text, parsed         | parse, print and parse again gives an equal value                 | gap #4     |
-| PARI values, printed           | expected text from PARI's own test suite                          | gap #4     |
+| GP source text, parsed         | parse, print and parse again gives an equal value                 | `tools/fuzz/harness.c`, in `fuzz.yaml` |
+| PARI values, printed           | expected text from PARI's own test suite, through the same bridge | `tools/replay/run.sh`, in `platforms.yaml` |
 | R values to PARI               | round trip to the original R value; `gmp` for big integers        | gap #5     |
 | PARI values to R               | round trip to the original R value; `gmp` for big integers        | gap #5     |
 | GP functions called by name    | the same call written as GP text, one per argument signature      | gap #6     |
@@ -55,8 +55,8 @@ why the guard cannot apply.
 
 | Object                                  | Sequences | Fork   | Unwind | Owner  |
 | --------------------------------------- | --------- | ------ | ------ | ------ |
-| `zupari_gen` handle                     | gap #4    | gap #7 | gap #7 | gap #4 |
-| PARI's own state: stack, signal handler | gap #4    | gap #7 | gap #7 | gap #7 |
+| `zupari_gen` handle                     | `test-handles.R`: released in three orders, copied, saved and read back | gap #7 | gap #7 | `test-handles.R`: a handle without a value is refused |
+| PARI's own state: stack, signal handler | `test-stack.R`: use, overflow, resize, use again; `selftest.c`: stop and start | gap #7 | gap #7 | gap #7 |
 
 ## Limits
 
@@ -65,7 +65,10 @@ One row per limit the package enforces. "Straddled by" is the test of
 
 | Limit                         | Unit          | Straddled by |
 | ----------------------------- | ------------- | ------------ |
-| `stack_max`                   | bytes         | gap #4       |
+| `stack_max`                   | bytes         | `test-stack.R`, `test-options.R` |
+| C stack left for PARI         | bytes         | `test-stack.R`; `selftest.c`, "a small C stack" |
+| `precision`                   | digits        | `test-options.R` |
+| sizes, `2^53` bytes at most   | bytes         | `test-options.R` |
 | R integer range               | integer value | gap #5       |
 | whole doubles, `2^53`         | integer value | gap #5       |
 | largest double                | real value    | gap #5       |

@@ -8,6 +8,9 @@
 #include "zupari.h"
 
 static const R_CallMethodDef call_methods[] = {
+    {"zupari_eval", (DL_FUNC) &zupari_eval, 2},
+    {"zupari_options", (DL_FUNC) &zupari_options, 1},
+    {"zupari_text", (DL_FUNC) &zupari_text, 2},
     {"zupari_version", (DL_FUNC) &zupari_version, 0},
     {NULL, NULL, 0}
 };

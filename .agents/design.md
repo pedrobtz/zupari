@@ -172,6 +172,26 @@ pari_options(stack = "64M", stack_max = "4G", precision = 38)
 - Printing a handle prints PARI's own output, truncated to the console
   width.
 
+Decided 2027-01-01, in Stage 2:
+
+- **`pari()` takes one string.** `NA`, other lengths and other types raise
+  `zupari_argument_error`. The text is a small program: newlines separate
+  expressions, definitions stay, and the last value is returned. A program
+  without a value, such as `print(1)`, returns `NULL` invisibly.
+- **Text is GP source.** `print()` and `as.character()` keep the quotes of a GP
+  string, so the text of an exact value can be evaluated again.
+- **Error classes.** `zupari_<PARI's name>_error`, in PARI's own spelling:
+  `zupari_e_INV_error`, `zupari_e_STACK_error`. A user finds the name in PARI's
+  documentation and in `errname()`. Errors of zupari itself have lower-case
+  names: `zupari_argument_error`, `zupari_handle_error`, `zupari_resized_error`
+  and `zupari_busy_error`. All inherit from `zupari_error`, and carry the user's
+  own call.
+- **Sizes are decimal,** as in GP: `"64M"` is 64,000,000 bytes. A stack is
+  8 MB at first and grows to 1 GB at most; precision is 38 digits. PARI rounds
+  `stack_max` up to whole pages.
+- **GP's backslash commands stay.** `\p 50` works as in GP. Those that
+  touch files are blocked like the functions, and `\q` does nothing.
+
 ## 5. Embedding PARI in R
 
 This is where the bugs will be. Each rule needs a test.
@@ -181,7 +201,8 @@ This is where the bugs will be. Each rule needs a test.
 - **Errors.** Every entry from R runs inside PARI's catch block. A PARI
   error becomes an R condition of class `zupari_error` with PARI's error
   name as a subclass, and the PARI stack pointer is restored before
-  `Rf_error()` is called.
+  `Rf_error()` is called. Decided 2027-01-01: the C code never calls
+  `Rf_error()` for it. It returns the error, and R code raises the condition.
 - **The other direction.** No R API call that can `longjmp` is made while
   PARI frames are live. Arguments are converted before the call and
   results after it.
@@ -189,7 +210,16 @@ This is where the bugs will be. Each rule needs a test.
   is reset on every exit, and the external pointer's finalizer unclones.
   This is `cypari2`'s model. The stack is a virtual one with a small
   initial size and a large reserve, so "the PARI stack overflows" becomes
-  growth, then a classed error at `stack_max`.
+  growth, then a classed error at `stack_max`. Decided 2027-01-01: the external
+  pointer and its finalizer exist before the clone does, so a failed R
+  allocation leaks nothing. On Windows the reserve is address space, and memory
+  is committed as the stack grows (patch). GP code that resizes the stack itself
+  is abandoned by PARI, which is an error here.
+- **C stack.** Decided 2027-01-01: each entry tells PARI how much R has left, from
+  `Cstack_info()`, because PARI measures only the whole. PARI did not check while
+  it copied, printed or compared a value, so a deep enough one ended the process;
+  a patch adds the check. Copying may use a sixteenth of the room, so that what
+  could be made can also be printed and freed.
 - **Interrupts.** PARI does not poll a callback on Unix. Its own `SIGINT`
   handler calls `cb_pari_sigint`, which raises a PARI error and jumps out
   of the computation from inside the handler; `BLOCK_SIGINT_START` defers
@@ -217,9 +247,13 @@ This is where the bugs will be. Each rule needs a test.
   needs a test. It does not cover everything: `readstr()` and
   `getenv()` still worked with it on (probe, 2027-01-01). Those, and any
   other file or environment access, are blocked too, by patch if needed.
+  Decided 2027-01-01: everything that opens, lists or removes a file is compiled
+  out, and so is the expansion of `~` and `$HOME`. Optional data packages, such
+  as `galpol`, therefore count as not installed.
 - **Output.** PARI's output and error streams are collected during a call
   and passed to `Rprintf()` and `REprintf()` after it, because printing from R
-  can jump. Nothing writes to `stdout` directly.
+  can jump. Nothing writes to `stdout` directly. What was printed before an
+  error is passed on too, before the error is raised.
 - **Forks.** After `fork()` (for example `parallel::mclapply`) the child
   has a copy of the PARI stack. Handles are valid in the child and results
   cannot come back as handles; they must be converted first. Documented
@@ -263,7 +297,7 @@ This is where the bugs will be. Each rule needs a test.
   widens the constants `1L` and `1UL` with a script before it builds. The
   import does that once, and the one tree serves every platform.
 - **Compiled out.** Decided 2027-01-01: `system()` and pipes, `install()`,
-  GP's `getenv()` and `alarm()`. `default(secure, 1)` stays as a second
+  GP's `getenv()` and `alarm()`, and all access to files. `default(secure, 1)` stays as a second
   barrier, and for what it covers beyond these.
 - **Kernel.** Portable C at both levels (`none-none`). No assembly, so no
   per-architecture files and no trouble on arm64 or under UBSAN.

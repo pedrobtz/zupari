@@ -25,6 +25,11 @@ all: $(BUILD)/replay $(BUILD)/selftest
 $(BUILD)/replay: $(BUILD)/replay.o $(BUILD)/whatnow.o $(BUILD)/bridge.o $(OBJECTS)
 	$(CC) $(ALL_CFLAGS) -o $@ $^ -lm
 
+# The library alone, for another driver to link (tools/fuzz).
+$(BUILD)/libzupari.a: $(BUILD)/bridge.o $(OBJECTS)
+	rm -f $@
+	$(AR) rcs $@ $^
+
 $(BUILD)/selftest: $(BUILD)/selftest.o $(BUILD)/bridge.o $(OBJECTS)
 	$(CC) $(ALL_CFLAGS) -o $@ $^ -lm
 

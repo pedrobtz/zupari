@@ -9,9 +9,9 @@ vignette: >
 ---
 
 ```{r, include = FALSE}
-# Not evaluated: written from .agents/design.md before the API exists.
-# Switch eval on, and check the output, once the functions are in.
-knitr::opts_chunk$set(collapse = TRUE, comment = "#>", eval = FALSE)
+# Chunks with eval = FALSE were written from .agents/design.md before their
+# functions exist. Switch them on once those are in.
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
 ```
 
 ```{r setup}
@@ -31,11 +31,16 @@ n <- "2^128 + 1"
 
 `pari()` evaluates an expression written in GP, PARI's own language. It returns
 a handle: the value stays in PARI, so nothing is printed and parsed again
-between calls. Arithmetic on a handle is done by PARI too.
+between calls.
 
 ```{r}
 x <- pari(n)
 x
+```
+
+Arithmetic on a handle is done by PARI too.
+
+```{r, eval = FALSE}
 x - 1
 ```
 
@@ -46,7 +51,7 @@ Give it the function's GP name and its arguments. A factorisation comes back as
 a matrix of primes and exponents, which `as.list()` turns into a list of
 columns.
 
-```{r}
+```{r, eval = FALSE}
 pari_call("isprime", x)
 f <- pari_call("factor", x)
 as.list(f)
@@ -55,11 +60,16 @@ as.list(f)
 ## Convert only when it is exact
 
 A value leaves PARI only when you ask, and never as a rounded number. Text
-always works. `as.double()` works for `x - 1`, a power of two, but `x` itself
-does not fit a double, so it is an error.
+always works.
 
 ```{r}
 as.character(x)
+```
+
+`as.double()` works for `x - 1`, a power of two, but `x` itself does not fit a
+double, so it is an error.
+
+```{r, eval = FALSE}
 as.double(x - 1)
 tryCatch(
   as.double(x),

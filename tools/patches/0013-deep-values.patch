@@ -1,0 +1,185 @@
+Refuse a value that is nested too deeply for the C stack.
+
+PARI checks the C stack when it compiles and when it evaluates a closure, but
+the functions that recurse over the components of a value did not. A value can
+be nested more deeply than any expression: substituting it into itself doubles
+the depth, and copying or printing it then ended the process. Copying,
+comparing, substituting, simplifying and printing now check as well. What is
+copied to the heap, which every stored value is, may use a sixteenth of the
+stack, to leave room for functions with larger frames.
+
+pari_stackcheck_set() is new: the host says how much C stack is left. PARI knew
+only the system's limit, not how much of it the caller had used.
+
+Test: selftest "deep values" and "a small C stack"; test-stack.R.
+
+--- a/src/basemath/gen2.c
++++ b/src/basemath/gen2.c
+@@ -20,6 +20,7 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Bos
+ /********************************************************************/
+ #include "pari.h"
+ #include "paripriv.h"
++#include "../language/anal.h"
+ 
+ /*********************************************************************/
+ /**                                                                 **/
+@@ -1030,6 +1031,7 @@ gequal(GEN x, GEN y)
+   long tx, ty;
+ 
+   if (x == y) return 1;
++  PARI_CHECK_DEPTH(tx);
+   tx = typ(x); ty = typ(y);
+   if (tx == ty)
+     switch(tx)
+--- a/src/basemath/gen3.c
++++ b/src/basemath/gen3.c
+@@ -20,6 +20,7 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Bos
+ /********************************************************************/
+ #include "pari.h"
+ #include "paripriv.h"
++#include "../language/anal.h"
+ 
+ /********************************************************************/
+ /**                                                                **/
+@@ -1459,6 +1460,7 @@ gsubst(GEN x, long v, GEN y)
+   pari_sp av, av2;
+   GEN X, t, z;
+ 
++  PARI_CHECK_DEPTH(t);
+   switch(ty)
+   {
+     case t_VEC: case t_COL:
+@@ -4153,6 +4155,7 @@ simplify_shallow(GEN x)
+   GEN y, z;
+   if (!x) pari_err_BUG("simplify, NULL input");
+ 
++  PARI_CHECK_DEPTH(y);
+   switch(typ(x))
+   {
+     case t_INT: case t_REAL: case t_INTMOD: case t_FRAC: case t_FFELT:
+--- a/src/headers/paridecl.h
++++ b/src/headers/paridecl.h
+@@ -4556,6 +4556,7 @@ void    pari_stackcheck_init(void *pari_stack_base);
+ void    pari_init_opts(size_t parisize, ulong maxprime, ulong init_opts);
+ void    pari_init(size_t parisize, ulong maxprime);
+ void    pari_stackcheck_init(void *pari_stack_base);
++void    pari_stackcheck_set(void *base, size_t room);
+ void    pari_sighandler(int sig);
+ void    pari_sig_init(void (*f)(int));
+ void    pari_thread_alloc(struct pari_thread *t, size_t s, GEN arg);
+--- a/src/language/anal.h
++++ b/src/language/anal.h
+@@ -35,7 +35,17 @@ extern THREAD void *PARI_stack_limit;
+ #else
+ #  define PARI_STACK_TOP(x) ((void*)&(x))
+ #endif
++/* For the functions that recurse over the components of a value. A value that
++ * is copied to the heap must leave room for functions with larger frames. */
++extern THREAD void *PARI_copy_limit;
++#  define PARI_CHECK_DEPTH_(x, limit) do {\
++  if (limit && PARI_STACK_TOP(x) <= limit)\
++    pari_err(e_MISC, "value nested too deeply"); } while (0)
++#else
++#  define PARI_CHECK_DEPTH_(x, limit) ((void)0)
+ #endif
++#define PARI_CHECK_DEPTH(x) PARI_CHECK_DEPTH_(x, PARI_stack_limit)
++#define PARI_CHECK_COPY(x) PARI_CHECK_DEPTH_(x, PARI_copy_limit)
+ 
+ extern entree  **varentries;
+ 
+--- a/src/language/es.c
++++ b/src/language/es.c
+@@ -2795,6 +2795,7 @@ bruti_intern(GEN g, pariout_t *T, pari_str *S, int add
+   const char *v;
+   char buf[32];
+ 
++  PARI_CHECK_DEPTH(buf);
+   switch(tg)
+   {
+     case t_INT:
+@@ -3087,6 +3088,7 @@ texi_sign(GEN g, pariout_t *T, pari_str *S, int addsig
+ 
+   if (print_0_or_pm1(g, S, addsign)) return;
+ 
++  PARI_CHECK_DEPTH(buf);
+   tg = typ(g);
+   switch(tg)
+   {
+--- a/src/language/init.c
++++ b/src/language/init.c
+@@ -513,6 +513,7 @@ THREAD void *PARI_stack_limit = NULL;
+ /*********************************************************************/
+ /* Avoid core dump on deep recursion. Adapted Perl code by Dominic Dunlop */
+ THREAD void *PARI_stack_limit = NULL;
++THREAD void *PARI_copy_limit = NULL; /* see anal.h */
+ 
+ #ifdef STACK_CHECK
+ 
+@@ -560,6 +561,19 @@ pari_stackcheck_init(void *pari_stack_base)
+   (void) pari_stack_base; PARI_stack_limit = NULL;
+ }
+ #endif /* STACK_CHECK */
++
++/* For a host that knows how much C stack is left below base: room bytes. Keep
++ * 1/16 of it, and never less than what PARI needs between two checks. Measuring
++ * a value for a copy takes a small frame for each level, and may use 1/16. */
++void
++pari_stackcheck_set(void *base, size_t room)
++{
++  const size_t least = 262144;
++  size_t keep = room/16 < least? least: room/16;
++  size_t use = room > keep? room - keep: 0;
++  PARI_stack_limit = (void*)((char*)base - use);
++  PARI_copy_limit = (void*)((char*)base - (room/16 < use? room/16: use));
++}
+ 
+ /*******************************************************************/
+ /*                         HEAP TRAVERSAL                          */
+@@ -2049,6 +2063,7 @@ gcopy(GEN x)
+     /* one more special case */
+     case t_LIST: return listcopy(x);
+   }
++  PARI_CHECK_DEPTH(y);
+   y = cgetg_copy(x, &lx);
+   for(i = 1; i < lontyp[tx]; i++) y[i] = x[i];
+   for (; i < lx; i++) gel(y,i) = gcopy(gel(x,i));
+@@ -2118,6 +2133,7 @@ gcopy_avma(GEN x, pari_sp *AVMA)
+       listassign(x, y); return y;
+ 
+   }
++  PARI_CHECK_DEPTH(y);
+   y = cgetg_copy_avma(x, &lx, AVMA);
+   for(i = 1; i < lontyp[tx]; i++) y[i] = x[i];
+   for (; i<lx; i++) gel(y,i) = gcopy_avma(gel(x,i), AVMA);
+@@ -2221,6 +2237,7 @@ taille0_canon(GEN x)
+       return L? 3 + taille0_canon(L): 3;
+     }
+   }
++  PARI_CHECK_COPY(n);
+   n = lx = lg(x);
+   for (i=lontyp[tx]; i<lx; i++) n += taille0_canon(gel(x,i));
+   return n;
+@@ -2247,6 +2264,7 @@ taille0(GEN x)
+     case t_VECSMALL:
+       return lg(x);
+   }
++  PARI_CHECK_COPY(n);
+   n = lx = lg(x);
+   for (i=lontyp[tx]; i<lx; i++) n += taille0(gel(x,i));
+   return n;
+@@ -2265,6 +2283,7 @@ gsizeclone_i(GEN x)
+ 
+     case t_LIST: return 3;
+     default:
++      PARI_CHECK_COPY(n);
+       n = lx = lg(x);
+       for (i=lontyp[tx]; i<lx; i++) n += gsizeclone_i(gel(x,i));
+       return n;
+@@ -2292,6 +2311,7 @@ gsizeword(GEN x)
+       return x? 3 + gsizeword(x): 3;
+ 
+     default:
++      PARI_CHECK_DEPTH(n);
+       n = lx = lg(x);
+       for (i=lontyp[tx]; i<lx; i++) n += gsizeword(gel(x,i));
+       return n;

@@ -20,6 +20,7 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA. */
 /********************************************************************/
 #include "pari.h"
 #include "paripriv.h"
+#include "../language/anal.h"
 
 /*********************************************************************/
 /**                                                                 **/
@@ -1030,6 +1031,7 @@ gequal(GEN x, GEN y)
   long tx, ty;
 
   if (x == y) return 1;
+  PARI_CHECK_DEPTH(tx);
   tx = typ(x); ty = typ(y);
   if (tx == ty)
     switch(tx)

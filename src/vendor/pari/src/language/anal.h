@@ -35,7 +35,17 @@ extern THREAD void *PARI_stack_limit;
 #else
 #  define PARI_STACK_TOP(x) ((void*)&(x))
 #endif
+/* For the functions that recurse over the components of a value. A value that
+ * is copied to the heap must leave room for functions with larger frames. */
+extern THREAD void *PARI_copy_limit;
+#  define PARI_CHECK_DEPTH_(x, limit) do {\
+  if (limit && PARI_STACK_TOP(x) <= limit)\
+    pari_err(e_MISC, "value nested too deeply"); } while (0)
+#else
+#  define PARI_CHECK_DEPTH_(x, limit) ((void)0)
 #endif
+#define PARI_CHECK_DEPTH(x) PARI_CHECK_DEPTH_(x, PARI_stack_limit)
+#define PARI_CHECK_COPY(x) PARI_CHECK_DEPTH_(x, PARI_copy_limit)
 
 extern entree  **varentries;
 

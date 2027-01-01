@@ -20,6 +20,7 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA. */
 /********************************************************************/
 #include "pari.h"
 #include "paripriv.h"
+#include "../language/anal.h"
 
 /********************************************************************/
 /**                                                                **/
@@ -1459,6 +1460,7 @@ gsubst(GEN x, long v, GEN y)
   pari_sp av, av2;
   GEN X, t, z;
 
+  PARI_CHECK_DEPTH(t);
   switch(ty)
   {
     case t_VEC: case t_COL:
@@ -4153,6 +4155,7 @@ simplify_shallow(GEN x)
   GEN y, z;
   if (!x) pari_err_BUG("simplify, NULL input");
 
+  PARI_CHECK_DEPTH(y);
   switch(typ(x))
   {
     case t_INT: case t_REAL: case t_INTMOD: case t_FRAC: case t_FFELT:

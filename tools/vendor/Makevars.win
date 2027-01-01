@@ -3,7 +3,7 @@
 PKG_CPPFLAGS = -Ivendor/pari/generated -Ivendor/pari/src/headers
 PKG_CFLAGS = -fno-strict-aliasing
 
-OBJECTS = init.o version.o bridge.o $(PARI_OBJECTS) \
+OBJECTS = init.o gen.o bridge.o $(PARI_OBJECTS) \
   vendor/pari/src/systems/mingw/mingw.o
 
 PARI_OBJECTS = \

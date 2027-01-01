@@ -848,7 +848,7 @@ get_home(int *free_it)
 static FILE *
 gprc_chk(const char *s)
 {
-  FILE *f = fopen(s, "r");
+  FILE *f = pari_host_fopen(s, "r");
   if (f && !(GP_DATA->flags & gpd_QUIET)) err_printf("Reading GPRC: %s\n", s);
   return f;
 }

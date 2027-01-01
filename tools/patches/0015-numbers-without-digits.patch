@@ -1,0 +1,18 @@
+A number that starts with 0x or 0b needs a digit.
+
+Without one, the reader made an integer of no words and normalised it, which
+read past its end until it met memory that is not zero: "0x+1" ended the
+process or gave a number made of what was there.
+
+Found by the fuzz harness. Test: selftest "numbers without digits".
+
+--- a/src/language/anal.c
++++ b/src/language/anal.c
+@@ -462,6 +462,7 @@ binary_read(const char **ps, long B, int is(int), ulon
+ {
+   const char *s = *ps;
+   while (is((unsigned char)**ps)) (*ps)++;
++  if (*ps == s) pari_err(e_SYNTAX, "no digit after 0x or 0b", s-2, s-2);
+   return strtobin_len(s, *ps-s, B, num);
+ }
+ 

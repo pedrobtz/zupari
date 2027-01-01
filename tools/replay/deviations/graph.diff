@@ -1,0 +1,26 @@
+7a8,10
+>   ***   at top-level: write("pari.ps",plotexport("ps",0))
+>   ***                 ^-----------------------------------
+>   *** write: sorry, 'files' not available on this system.
+41a45,47
+>   ***   at top-level: write("pari.ps",plotexport("ps",[0,20,20]))
+>   ***                 ^-------------------------------------------
+>   *** write: sorry, 'files' not available on this system.
+42a49,51
+>   ***   at top-level: write("pari.ps",plothexport("ps",x=-5,5,sin(x)
+>   ***                 ^----------------------------------------------
+>   *** write: sorry, 'files' not available on this system.
+43a53,55
+>   ***   at top-level: write("pari.ps",plothexport("ps",t=0,2*Pi,[sin
+>   ***                 ^----------------------------------------------
+>   *** write: sorry, 'files' not available on this system.
+44a57,59
+>   ***   at top-level: write("pari.ps",plothrawexport("ps",vector(100
+>   ***                 ^----------------------------------------------
+>   *** write: sorry, 'files' not available on this system.
+56a72,74
+>   ***   at top-level: write("pari.ps",plotexport("ps",[0,10,10]))
+>   ***                 ^-------------------------------------------
+>   *** write: sorry, 'files' not available on this system.
+57a76
+> [25, 302]

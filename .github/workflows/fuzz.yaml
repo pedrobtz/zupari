@@ -1,0 +1,48 @@
+# GP source text, fuzzed without R: tools/fuzz/harness.c says what is checked.
+# Never on a pull request (.agents/roadmap.md, "CI plan").
+on:
+  schedule:
+    - cron: "42 7 * * 6"
+  workflow_dispatch:
+
+name: fuzz
+
+permissions:
+  contents: read
+
+jobs:
+  fuzz:
+    uses: pedrobtz/r-actions/.github/workflows/fuzz.yml@v1
+    with:
+      harness: tools/fuzz/harness.c
+      # PARI and the bridge, built with the same sanitizers.
+      sources: ""
+      pre-build: tools/fuzz/build.sh
+      link-flags: $FUZZ_OUT/libzupari.a -lm
+      cflags: >-
+        -g -O1 -fno-omit-frame-pointer
+        -Isrc/vendor/pari/generated -Isrc/vendor/pari/src/headers
+      # PARI is 312,000 lines, mostly mathematics that no text of a few bytes
+      # reaches. Its own test suite covers it (platforms.yaml).
+      reach-sources: src/bridge.c
+      seed-corpus: tools/fuzz/seeds
+      dictionary: tools/fuzz/gp.dict
+      max-total-time: 900
+      keep-going: true
+      libfuzzer-args: -timeout=20 -rss_limit_mb=3000 -max_len=1000
+      timeout-minutes: 45
+
+  # One issue for each distinct finding.
+  report:
+    needs: fuzz
+    if: ${{ always() && github.event_name == 'schedule' && needs.fuzz.result != 'skipped' }}
+    permissions:
+      issues: write
+    uses: pedrobtz/r-actions/.github/workflows/report.yml@94a63c398420183b61fd587e46122cc385d5f72e # v1.64.1
+    with:
+      name: fuzz
+      result: ${{ needs.fuzz.result }}
+      finding: ${{ needs.fuzz.outputs.finding }}
+      key: ${{ needs.fuzz.outputs.finding-key }}
+      details: ${{ needs.fuzz.outputs.report }}
+      findings: ${{ needs.fuzz.outputs.findings }}

@@ -9,7 +9,7 @@ Test: selftest "endless recursion" under AddressSanitizer on Linux.
 
 --- a/src/language/anal.h
 +++ b/src/language/anal.h
-@@ -28,6 +28,13 @@ void compile_varerr(const char *str);
+@@ -28,7 +28,14 @@ extern THREAD void *PARI_stack_limit;
  
  #ifdef STACK_CHECK
  extern THREAD void *PARI_stack_limit;
@@ -19,10 +19,11 @@ Test: selftest "endless recursion" under AddressSanitizer on Linux.
 +#  define PARI_STACK_TOP(x) __builtin_frame_address(0)
 +#else
 +#  define PARI_STACK_TOP(x) ((void*)&(x))
-+#endif
  #endif
++#endif
  
  extern entree  **varentries;
+ 
 --- a/src/language/compile.c
 +++ b/src/language/compile.c
 @@ -2167,7 +2167,7 @@ compilenode(long n, int mode, long flag)

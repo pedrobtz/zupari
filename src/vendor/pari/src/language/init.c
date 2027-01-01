@@ -119,6 +119,7 @@ void (*cb_pari_ask_confirm)(const char *);
 int  (*cb_pari_handle_exception)(long);
 int  (*cb_pari_err_handle)(GEN);
 int  (*cb_pari_whatnow)(PariOUT *out, const char *, int);
+void (*cb_pari_output)(int err, const char *s, size_t n) = NULL;
 void (*cb_pari_sigint)(void);
 void (*cb_pari_pre_recover)(long);
 void (*cb_pari_err_recover)(long);
@@ -512,6 +513,7 @@ exportall(void)
 /*********************************************************************/
 /* Avoid core dump on deep recursion. Adapted Perl code by Dominic Dunlop */
 THREAD void *PARI_stack_limit = NULL;
+THREAD void *PARI_copy_limit = NULL; /* see anal.h */
 
 #ifdef STACK_CHECK
 
@@ -559,6 +561,19 @@ pari_stackcheck_init(void *pari_stack_base)
   (void) pari_stack_base; PARI_stack_limit = NULL;
 }
 #endif /* STACK_CHECK */
+
+/* For a host that knows how much C stack is left below base: room bytes. Keep
+ * 1/16 of it, and never less than what PARI needs between two checks. Measuring
+ * a value for a copy takes a small frame for each level, and may use 1/16. */
+void
+pari_stackcheck_set(void *base, size_t room)
+{
+  const size_t least = 262144;
+  size_t keep = room/16 < least? least: room/16;
+  size_t use = room > keep? room - keep: 0;
+  PARI_stack_limit = (void*)((char*)base - use);
+  PARI_copy_limit = (void*)((char*)base - (room/16 < use? room/16: use));
+}
 
 /*******************************************************************/
 /*                         HEAP TRAVERSAL                          */
@@ -858,7 +873,26 @@ pari_add_defaults_module(entree *ep)
 /*                       PARI MAIN STACK                             */
 /*********************************************************************/
 
-#ifdef HAS_MMAP
+#if defined(HAS_MMAP) || defined(_WIN32)
+#ifdef _WIN32
+/* The page size on every processor Windows runs on. Address space is reserved
+ * in one piece and memory is committed as the stack grows. */
+#define PARI_STACK_ALIGN (4096)
+static void *
+pari_mainstack_malloc(size_t size) { return win32_stack_reserve(size); }
+static void
+pari_mainstack_mfree(void *s, size_t size)
+{ (void)size; win32_stack_release(s); }
+static void
+pari_mainstack_mreset(pari_sp from, pari_sp to)
+{
+  if (from < to && !win32_stack_decommit((void*)from, to - from))
+    pari_err(e_MEM);
+}
+static int
+pari_mainstack_mextend(pari_sp from, pari_sp to)
+{ return win32_stack_commit((void*)from, to - from)? 0: -1; }
+#else
 #define PARI_STACK_ALIGN (sysconf(_SC_PAGE_SIZE))
 #ifndef MAP_ANONYMOUS
 #define MAP_ANONYMOUS MAP_ANON
@@ -938,6 +972,7 @@ pari_mainstack_mextend(pari_sp from, pari_sp to)
   BLOCK_SIGINT_END;
   return ret;
 }
+#endif /* _WIN32 */
 
 /* Set actual stack size to the given size. This sets st->size and
  * st->bot. If not enough system memory is available, this can fail.
@@ -1262,7 +1297,8 @@ pari_init_opts(size_t parisize, ulong maxprime, ulong init_opts)
     pari_init_paths();
   }
 
-  pari_mainstack = (struct pari_mainstack *) malloc(sizeof(*pari_mainstack));
+  pari_mainstack = (struct pari_mainstack *) calloc(1, sizeof(*pari_mainstack));
+  if (!pari_mainstack) pari_err(e_MEM);
   paristack_alloc(parisize, 0);
   init_universal_constants();
   pari_PRIMES = NULL;
@@ -1321,7 +1357,7 @@ pari_close_opts(ulong init_opts)
   free(current_logfile);
   free(current_psfile);
   pari_mainstack_free(pari_mainstack);
-  free((void*)pari_mainstack);
+  free((void*)pari_mainstack); pari_mainstack = NULL;
   pari_stack_delete(&s_MODULES);
   if (pari_datadir) free(pari_datadir);
   if (init_opts&INIT_DFTm)
@@ -1868,6 +1904,9 @@ pari_err(int numerr, ...)
   va_list ap;
   GEN E;
 
+  if (!pari_mainstack || !pari_mainstack->top) /* nowhere to make the error */
+    cb_pari_err_recover(numerr);
+
   va_start(ap,numerr);
 
   if (numerr)
@@ -2048,6 +2087,7 @@ gcopy(GEN x)
     /* one more special case */
     case t_LIST: return listcopy(x);
   }
+  PARI_CHECK_DEPTH(y);
   y = cgetg_copy(x, &lx);
   for(i = 1; i < lontyp[tx]; i++) y[i] = x[i];
   for (; i < lx; i++) gel(y,i) = gcopy(gel(x,i));
@@ -2117,6 +2157,7 @@ gcopy_avma(GEN x, pari_sp *AVMA)
       listassign(x, y); return y;
 
   }
+  PARI_CHECK_DEPTH(y);
   y = cgetg_copy_avma(x, &lx, AVMA);
   for(i = 1; i < lontyp[tx]; i++) y[i] = x[i];
   for (; i<lx; i++) gel(y,i) = gcopy_avma(gel(x,i), AVMA);
@@ -2220,6 +2261,7 @@ taille0_canon(GEN x)
       return L? 3 + taille0_canon(L): 3;
     }
   }
+  PARI_CHECK_COPY(n);
   n = lx = lg(x);
   for (i=lontyp[tx]; i<lx; i++) n += taille0_canon(gel(x,i));
   return n;
@@ -2246,6 +2288,7 @@ taille0(GEN x)
     case t_VECSMALL:
       return lg(x);
   }
+  PARI_CHECK_COPY(n);
   n = lx = lg(x);
   for (i=lontyp[tx]; i<lx; i++) n += taille0(gel(x,i));
   return n;
@@ -2264,6 +2307,7 @@ gsizeclone_i(GEN x)
 
     case t_LIST: return 3;
     default:
+      PARI_CHECK_COPY(n);
       n = lx = lg(x);
       for (i=lontyp[tx]; i<lx; i++) n += gsizeclone_i(gel(x,i));
       return n;
@@ -2291,6 +2335,7 @@ gsizeword(GEN x)
       return x? 3 + gsizeword(x): 3;
 
     default:
+      PARI_CHECK_DEPTH(n);
       n = lx = lg(x);
       for (i=lontyp[tx]; i<lx; i++) n += gsizeword(gel(x,i));
       return n;

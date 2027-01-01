@@ -12,7 +12,7 @@ each finding. A patch states its reason and its test at the top of its file;
 | `stdin` | `input()`, prompts and file reading fall back to it | 0001; selftest "input" |
 | `sprintf` | about 30 calls, and `%ld` given a 64-bit `long` on Windows | 0002; `check-symbols.sh`, the replay |
 | `exit`, `_exit`, `abort` | `exit(1)` if no one recovers from an error; `_exit(3)` after five Ctrl-C on Windows. No `abort()` | 0003; `check-symbols.sh` |
-| `system`, `popen`, `fork` | `system()`, `extern()`, `externstr()`, `fileextern()`, `*.gz` and `*.Z` files, the pretty-printer, image viewers. No `fork()` | 0004; selftest "blocked" |
+| `system`, `popen`, `fork` | `system()`, `extern()`, `externstr()`, `fileextern()`, `*.gz` and `*.Z` files, the pretty-printer, image viewers. No `fork()` | 0004; selftest "blocked", `test-secure.R` |
 | `dlopen` | `install()` | 0004; selftest "blocked: install" |
 | `getenv`, the Windows registry | `getenv()` in GP, and start-up | 0004; selftest "blocked: getenv". `GPHELP` and `GPDATADIR` are fixed texts in `paricfg.h` |
 | `alarm` | `alarm()` in GP, which kills a process without a handler | 0004; selftest "blocked: alarm" |
@@ -22,17 +22,17 @@ each finding. A patch states its reason and its test at the top of its file;
 | a jump over a cleanup | a failed `realloc` left interrupts blocked for good | 0006; selftest |
 | loops that cannot be interrupted | Unix handlers interrupt any loop outside a blocked section; Windows checks a flag in `new_chunk()` | Stage 5 |
 | unchecked `malloc` | none: every one is checked or goes through `pari_malloc()`. Two `strdup()` in `mingw.c` give the data directory, where `NULL` means none | nothing to do |
-| out-of-memory | `pari_malloc()` raises `e_MEM`, caught like any error | Stage 2 fails each allocation in turn |
-| memory leaked by an error | input buffers, a hint in the message of a stack overflow, and a list PARI kept when it closed. Other `malloc`ed scratch is not proved free. Live blocks are held by a pointer to their middle, which valgrind calls "possibly lost" | 0011; selftest "errors leave no buffer behind", LeakSanitizer. `tools/ci/valgrind.supp` names the two blocks made at start-up. Stage 2, `alloc-failure` and valgrind |
-| reads out of bounds | one word past the end of an integer in FFT multiplication | 0008; the replay under AddressSanitizer |
-| undefined behaviour | none reported over the whole replay, but for one thing: GP's interpreter calls functions through pointers of another type, `long` in place of `GEN`. That is PARI's design, for about 1,400 functions, and works wherever both have the size of a pointer and are passed alike, which R's platforms all do | the replay under UBSan. `tools/ci/ubsan.supp` suppresses clang's `function` check in PARI and nothing else |
+| out-of-memory | `pari_malloc()` raises `e_MEM`, caught like any error. Before PARI has its stack, raising it wrote to address 0 | 0016; `alloc-failure.yaml` fails each allocation in turn |
+| memory leaked by an error | input buffers, a hint in the message of a stack overflow, and a list PARI kept when it closed. Other `malloc`ed scratch is not proved free. Live blocks are held by a pointer to their middle, which valgrind calls "possibly lost" | 0011; selftest "errors leave no buffer behind", LeakSanitizer. `tools/ci/valgrind.supp` names the two blocks made at start-up. `alloc-failure.yaml`, and valgrind over the R suite |
+| reads out of bounds | one word past the end of an integer in FFT multiplication; `0x` without a digit; a string that ends in a backslash | 0008, 0015, 0017; the replay under AddressSanitizer, selftest, `fuzz.yaml` |
+| undefined behaviour | a pointer that wraps around for an absurd allocation, 0018. Otherwise none reported over the whole replay, but for one thing: GP's interpreter calls functions through pointers of another type, `long` in place of `GEN`. That is PARI's design, for about 1,400 functions, and works wherever both have the size of a pointer and are passed alike, which R's platforms all do | the replay under UBSan. `tools/ci/ubsan.supp` suppresses clang's `function` check in PARI and nothing else |
 | compiler warnings | `-Wpedantic` and `-Wstrict-prototypes` | 0009; `R CMD check` |
-| C stack | PARI refuses to recurse past a limit it measures from `getrlimit()` at each entry. It does not know how much R has used | 0010, for the measure itself; selftest "endless recursion"; Stage 2 sets it from R's own limit |
-| PARI stack | `mmap` on Unix. On Windows the whole of `stack_max` is allocated at once | Stage 2, with `stack_max` |
-| reading and writing files | `read()`, `readvec()`, `readstr()`, `readbin()`, `write()`, `writebin()`, `fileopen()`, the log file, plots exported through a temporary file | Stage 2 closes them, by `secure` and by patch |
-| home directories | `~` and `~user` in a file name ask the password database | Stage 2, with files |
-| `GetFileAttributesA()` | compared with the wrong constant on Windows x64: every file exists | 0007; selftest "name of a temporary file" |
-| output with no one to take it | discarded while the host sets no stream | Stage 2 collects it |
+| C stack | PARI refuses to recurse past a limit it measures from `getrlimit()` at each entry. It does not know how much R has used, and does not look while it copies, prints or compares a deep value | 0010, for the measure itself; the bridge takes R's own figures; 0013; selftest "endless recursion", "deep values"; `test-stack.R` |
+| PARI stack | `mmap` on Unix. On Windows the whole of `stack_max` was allocated at once | 0014 reserves it and commits what is used; selftest "memory of the largest stack" |
+| reading and writing files | `read()`, `readvec()`, `readstr()`, `readbin()`, `write()`, `writebin()`, `fileopen()`, the log file, plots exported through a temporary file | 0012, and `secure`; selftest "blocked", `test-secure.R` |
+| home directories | `~` and `~user` in a file name ask the password database | 0012; `test-secure.R`, `check-symbols.sh` |
+| `GetFileAttributesA()` | compared with the wrong constant on Windows x64: every file exists | the code is compiled out, by 0012 |
+| output with no one to take it | given to the host in pieces | 0001; the bridge collects it; `test-output.R` |
 | `__DATE__` | in the version text | 0005; `check-symbols.sh` |
 | clock, time zone, `getrusage` | timers, `strftime()` and the seed of nothing: PARI's random numbers start from a constant | harmless |
 | `rand` and relatives | none: PARI has its own generator | `check-symbols.sh` |

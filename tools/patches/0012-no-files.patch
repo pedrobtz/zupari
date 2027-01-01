@@ -1,0 +1,355 @@
+Open, create, list and remove no file, and ask no one for a home directory.
+
+GP text could read any file the user can (read, readvec, readstr, fileopen),
+write or append to one (write, write1, writetex, writebin, fileopen, the log
+file, psdraw), leave temporary files behind, and turn ~ into the path of a home
+directory. PARI_NO_FILES is new and compiles all of it out: every fopen() goes
+through pari_host_fopen(), which raises e_ARCH, as the features that patch 0004
+removes do. A file of an optional data package is reported as not installed,
+as before. HAS_STAT is undefined in paricfg.h, so that no name is looked up.
+
+Two messages of "secure" change, because no one can be asked for confirmation
+here. Its texts are on PARI's stack, so that the error does not leak them.
+
+Test: selftest "files"; test-secure.R; tools/ci/check-symbols.sh (no fopen,
+open, stat, unlink, mkdir or getpwnam).
+
+--- a/src/graph/plotport.c
++++ b/src/graph/plotport.c
+@@ -93,7 +93,7 @@ _psdraw_scale(PARI_plot *T, GEN w, GEN x, GEN y)
+ _psdraw_scale(PARI_plot *T, GEN w, GEN x, GEN y)
+ {
+   pari_sp av = avma;
+-  FILE *F = fopen(current_psfile, "a");
++  FILE *F = pari_host_fopen(current_psfile, "a");
+   if (!F) pari_err_FILE("postscript file",current_psfile);
+   fputs(rect2ps(w,x,y,T), F);
+   fclose(F); set_avma(av);
+@@ -2313,7 +2313,7 @@ pari_plot_by_file(const char *env, const char *suf, co
+ pari_plot_by_file(const char *env, const char *suf, const char *img)
+ {
+   const char *cmd, *s = pari_unique_filename_suffix("plotfile", suf);
+-  FILE *f = fopen(s, "w");
++  FILE *f = pari_host_fopen(s, "w");
+   pari_timer ti;
+   if (!f) pari_err_FILE("image file", s);
+   fputs(img, f); (void)fclose(f);
+--- a/src/headers/paripriv.h
++++ b/src/headers/paripriv.h
+@@ -369,6 +369,7 @@ void push_buffer(Buffer *b);
+ void kill_buffers_upto_including(Buffer *B);
+ void pop_buffer(void);
+ void push_buffer(Buffer *b);
++FILE *pari_host_fopen(const char *s, const char *mode);
+ long pari_buffers_count(void);
+ void pari_buffers_release(long n);
+ void kill_buffers_upto(Buffer *B);
+--- a/src/language/default.c
++++ b/src/language/default.c
+@@ -544,7 +544,7 @@ sd_secure(const char *v, long flag)
+ sd_secure(const char *v, long flag)
+ {
+   if (v && GP_DATA->secure)
+-    pari_ask_confirm("[secure mode]: About to modify the 'secure' flag");
++    pari_ask_confirm("[secure mode]: about to modify the 'secure' flag");
+   return sd_toggle(v,flag,"secure", &(GP_DATA->secure));
+ }
+ 
+@@ -624,7 +624,7 @@ open_logfile(const char *s) {
+ 
+ static FILE *
+ open_logfile(const char *s) {
+-  FILE *log = fopen(s, "a");
++  FILE *log = pari_host_fopen(s, "a");
+   if (!log) pari_err_FILE("logfile",s);
+   setbuf(log,(char *)NULL);
+   return log;
+@@ -783,16 +783,14 @@ sd_string(const char *v, long flag, const char *s, cha
+   char *old = *pstr;
+   if (v)
+   {
+-    char *str, *ev = path_expand(v);
+-    long l = strlen(ev) + 256;
++    char *str, *ev;
++    long l;
++    if (GP_DATA->secure)
++      pari_ask_confirm(stack_sprintf("[secure mode]: about to change %s to '%s'",s,v));
++    ev = path_expand(v);
++    l = strlen(ev) + 256;
+     str = (char *) pari_malloc(l);
+     strftime_expand(ev,str, l-1); pari_free(ev);
+-    if (GP_DATA->secure)
+-    {
+-      char *msg=pari_sprintf("[secure mode]: About to change %s to '%s'",s,str);
+-      pari_ask_confirm(msg);
+-      pari_free(msg);
+-    }
+     if (old) pari_free(old);
+     *pstr = old = pari_strdup(str);
+     pari_free(str);
+--- a/src/language/es.c
++++ b/src/language/es.c
+@@ -59,7 +59,7 @@ pari_ask_confirm(const char *s)
+ pari_ask_confirm(const char *s)
+ {
+   if (!cb_pari_ask_confirm)
+-    pari_err(e_MISC,"Can't ask for confirmation. Please define cb_pari_ask_confirm()");
++    pari_err(e_MISC,"not allowed: %s", s);
+   cb_pari_ask_confirm(s);
+ }
+ 
+@@ -3447,17 +3447,37 @@ pari_open_file(FILE *f, const char *s, const char *mod
+     if (strcmp(s,"stdin") || DEBUGLEVEL > 9)
+       err_printf("I/O: opening file %s (mode %s)\n", s, mode);
+   return newfile(f,s,0);
++}
++
++/* The one place that opens a file */
++FILE *
++pari_host_fopen(const char *s, const char *mode)
++{
++#ifdef PARI_NO_FILES
++  (void)s; (void)mode;
++  pari_err(e_ARCH,"files"); return NULL;/*LCOV_EXCL_LINE*/
++#else
++  return fopen(s, mode);
++#endif
++}
++/* Before anything is allocated for a file that cannot be opened */
++static void
++check_files(void)
++{
++#ifdef PARI_NO_FILES
++  pari_err(e_ARCH,"files");
++#endif
+ }
+ 
+ pariFILE *
+ pari_fopen_or_fail(const char *s, const char *mode)
+ {
+-  return pari_open_file(fopen(s, mode), s, mode);
++  return pari_open_file(pari_host_fopen(s, mode), s, mode);
+ }
+ pariFILE *
+ pari_fopen(const char *s, const char *mode)
+ {
+-  FILE *f = fopen(s, mode);
++  FILE *f = pari_host_fopen(s, mode);
+   return f? pari_open_file(f, s, mode): NULL;
+ }
+ 
+@@ -3469,7 +3489,7 @@ pari_fread_chars(void *b, size_t n, FILE *f)
+ }
+ 
+ /* FIXME: HAS_FDOPEN & allow standard open() flags */
+-#ifdef UNIX
++#if defined(UNIX) && !defined(PARI_NO_FILES)
+ /* open tmpfile s (a priori for writing) avoiding symlink attacks */
+ pariFILE *
+ pari_safefopen(const char *s, const char *mode)
+@@ -3490,9 +3510,13 @@ pari_unlink(const char *s)
+ void
+ pari_unlink(const char *s)
+ {
++#ifdef PARI_NO_FILES
++  check_files();
++#else
+   if (unlink(s)) pari_warn(warner, "I/O: can\'t remove file %s", s);
+   else if (DEBUGLEVEL)
+     err_printf("I/O: removed file %s\n", s);
++#endif
+ }
+ 
+ /* Remove one INFILE from the stack. Reset pari_infile (to the most recent
+@@ -3710,7 +3734,7 @@ gp_getenv(const char *s)
+ }
+ 
+ /* FIXME: HAS_GETPWUID */
+-#if defined(UNIX) || defined(__EMX__)
++#if (defined(UNIX) || defined(__EMX__)) && !defined(PARI_NO_FILES)
+ #include <pwd.h>
+ #include <sys/types.h>
+ /* user = "": use current uid */
+@@ -3818,6 +3842,9 @@ _path_expand(const char *s)
+   const char *t;
+   char *ret, *dir = NULL;
+ 
++#ifdef PARI_NO_FILES
++  return pari_strdup(s);
++#endif
+   if (*s != '~') return pari_strdup(s);
+   s++; /* skip ~ */
+   t = s; while (*t && *t != '/') t++;
+@@ -3935,6 +3962,9 @@ pari_fopengz(const char *s)
+ pariFILE *
+ pari_fopengz(const char *s)
+ {
++#ifdef PARI_NO_FILES
++  (void)s; return NULL; /* an optional package, which is not installed */
++#else
+   pari_sp av = avma;
+   char *name;
+   long l;
+@@ -3957,12 +3987,13 @@ pari_fopengz(const char *s)
+   f = fopen(name, "r");
+   pf = f ? pari_get_infile(name, f): NULL;
+   set_avma(av); return pf;
++#endif
+ }
+ 
+ static FILE*
+ try_open(char *s)
+ {
+-  if (!pari_is_dir(s)) return fopen(s, "r");
++  if (!pari_is_dir(s)) return pari_host_fopen(s, "r");
+   pari_warn(warner,"skipping directory %s",s);
+   return NULL;
+ }
+@@ -4052,6 +4083,7 @@ switchin(const char *name)
+   FILE *f;
+   char *s;
+ 
++  check_files();
+   if (!*name) return switchin_last();
+   s = path_expand(name);
+   /* if s is an absolute path, don't use dir_list */
+@@ -4078,7 +4110,7 @@ switchout_get_FILE(const char *name)
+   /* only for ordinary files (to avoid blocking on pipes). */
+   if (pari_is_file(name))
+   {
+-    f = fopen(name, "r");
++    f = pari_host_fopen(name, "r");
+     if (f)
+     {
+       int magic = is_magic_ok(f);
+@@ -4086,7 +4118,7 @@ switchout_get_FILE(const char *name)
+       if (magic) pari_err_FILE("binary output file [ use writebin ! ]", name);
+     }
+   }
+-  f = fopen(name, "a");
++  f = pari_host_fopen(name, "a");
+   if (!f) pari_err_FILE("output file",name);
+   return f;
+ }
+@@ -4399,7 +4431,7 @@ writebin(const char *name, GEN x)
+ void
+ writebin(const char *name, GEN x)
+ {
+-  FILE *f = fopen(name,"rb");
++  FILE *f = pari_host_fopen(name,"rb");
+   pari_sp av = avma;
+   GEN V;
+   int already = f? 1: 0;
+@@ -4409,7 +4441,7 @@ writebin(const char *name, GEN x)
+     fclose(f);
+     if (!ok) pari_err_FILE("binary output file",name);
+   }
+-  f = fopen(name,"ab");
++  f = pari_host_fopen(name,"ab");
+   if (!f) pari_err_FILE("binary output file",name);
+   if (!already) write_magic(f);
+ 
+@@ -4726,11 +4758,10 @@ wr_check(const char *t) {
+ 
+ static void
+ wr_check(const char *t) {
++  check_files();
+   if (GP_DATA->secure)
+   {
+-    char *msg = pari_sprintf("[secure mode]: about to write to '%s'",t);
+-    pari_ask_confirm(msg);
+-    pari_free(msg);
++    pari_ask_confirm(stack_sprintf("[secure mode]: about to write to '%s'",t));
+   }
+ }
+ 
+@@ -4738,10 +4769,11 @@ wr(const char *s, GEN g, long flag, int addnl)
+ static void
+ wr(const char *s, GEN g, long flag, int addnl)
+ {
+-  char *t = path_expand(s);
++  char *t;
+   FILE *out;
+ 
+-  wr_check(t);
++  wr_check(s);
++  t = path_expand(s);
+   out = switchout_get_FILE(t);
+   print0_file(out, g, flag);
+   if (addnl) fputc('\n', out);
+@@ -4758,8 +4790,9 @@ gpwritebin(const char *s, GEN x)
+ void
+ gpwritebin(const char *s, GEN x)
+ {
+-  char *t = path_expand(s);
+-  wr_check(t); writebin(t, x); pari_free(t);
++  char *t;
++  wr_check(s); t = path_expand(s);
++  writebin(t, x); pari_free(t);
+ }
+ 
+ /*******************************************************************/
+@@ -4825,6 +4858,17 @@ pari_nb_hist(void)
+ /**                                                               **/
+ /*******************************************************************/
+ 
++#ifdef PARI_NO_FILES
++char*
++pari_unique_filename_suffix(const char *s, const char *suf)
++{ (void)s; (void)suf; check_files(); return NULL; }
++char*
++pari_unique_filename(const char *s)
++{ (void)s; check_files(); return NULL; }
++char*
++pari_unique_dir(const char *s)
++{ (void)s; check_files(); return NULL; }
++#else
+ #ifndef R_OK
+ #  define R_OK 4
+ #  define W_OK 2
+@@ -5008,6 +5052,7 @@ pari_unique_dir(const char *s)
+     pari_err(e_MISC,"couldn't find a suitable name for a tempdir (%s)",s);
+   return buf;
+ }
++#endif /* PARI_NO_FILES */
+ 
+ static long
+ get_free_gp_file(void)
+@@ -5074,13 +5119,13 @@ gp_fileopen(const char *s, const char *mode)
+       if (n >= 0) return n;
+     }
+ #endif
+-    f = fopen(s, "r");
++    f = pari_host_fopen(s, "r");
+     if (!f) pari_err_FILE("requested file", s);
+     return new_gp_file(s, f, mf_IN);
+   case 'w':
+   case 'a':
+     wr_check(s);
+-    f = fopen(s, mode[0]=='w' ? "w": "a");
++    f = pari_host_fopen(s, mode[0]=='w' ? "w": "a");
+     if (!f) pari_err_FILE("requested file", s);
+     return new_gp_file(s, f, mf_OUT);
+   default:
+@@ -5356,9 +5401,7 @@ gpinstall(const char *s, const char *code, const char 
+   entree *ep;
+   if (GP_DATA->secure)
+   {
+-    char *msg = pari_sprintf("[secure mode]: about to install '%s'", s);
+-    pari_ask_confirm(msg);
+-    pari_free(msg);
++    pari_ask_confirm(stack_sprintf("[secure mode]: about to install '%s'", s));
+   }
+   f = install0(s, *lib ?lib :pari_library_path);
+   if (!f)
+--- a/src/language/gplib.c
++++ b/src/language/gplib.c
+@@ -848,7 +848,7 @@ gprc_chk(const char *s)
+ static FILE *
+ gprc_chk(const char *s)
+ {
+-  FILE *f = fopen(s, "r");
++  FILE *f = pari_host_fopen(s, "r");
+   if (f && !(GP_DATA->flags & gpd_QUIET)) err_printf("Reading GPRC: %s\n", s);
+   return f;
+ }

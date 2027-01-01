@@ -544,7 +544,7 @@ GEN
 sd_secure(const char *v, long flag)
 {
   if (v && GP_DATA->secure)
-    pari_ask_confirm("[secure mode]: About to modify the 'secure' flag");
+    pari_ask_confirm("[secure mode]: about to modify the 'secure' flag");
   return sd_toggle(v,flag,"secure", &(GP_DATA->secure));
 }
 
@@ -624,7 +624,7 @@ TeX_define2(const char *s, const char *def) {
 
 static FILE *
 open_logfile(const char *s) {
-  FILE *log = fopen(s, "a");
+  FILE *log = pari_host_fopen(s, "a");
   if (!log) pari_err_FILE("logfile",s);
   setbuf(log,(char *)NULL);
   return log;
@@ -783,16 +783,14 @@ sd_string(const char *v, long flag, const char *s, char **pstr)
   char *old = *pstr;
   if (v)
   {
-    char *str, *ev = path_expand(v);
-    long l = strlen(ev) + 256;
+    char *str, *ev;
+    long l;
+    if (GP_DATA->secure)
+      pari_ask_confirm(stack_sprintf("[secure mode]: about to change %s to '%s'",s,v));
+    ev = path_expand(v);
+    l = strlen(ev) + 256;
     str = (char *) pari_malloc(l);
     strftime_expand(ev,str, l-1); pari_free(ev);
-    if (GP_DATA->secure)
-    {
-      char *msg=pari_sprintf("[secure mode]: About to change %s to '%s'",s,str);
-      pari_ask_confirm(msg);
-      pari_free(msg);
-    }
     if (old) pari_free(old);
     *pstr = old = pari_strdup(str);
     pari_free(str);

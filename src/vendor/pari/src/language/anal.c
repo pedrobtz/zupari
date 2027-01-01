@@ -462,6 +462,7 @@ binary_read(const char **ps, long B, int is(int), ulong num(const char *s, long 
 {
   const char *s = *ps;
   while (is((unsigned char)**ps)) (*ps)++;
+  if (*ps == s) pari_err(e_SYNTAX, "no digit after 0x or 0b", s-2, s-2);
   return strtobin_len(s, *ps-s, B, num);
 }
 
@@ -683,7 +684,12 @@ skipstring(char **lex)
 {
   while (**lex)
   {
-    while (**lex == '\\') *lex+=2;
+    while (**lex == '\\')
+    {
+      if (!*++*lex) return;
+      ++*lex;
+    }
+    if (!**lex) return;
     if (**lex == '"')
     {
       if ((*lex)[1] != '"') break;

@@ -8,7 +8,7 @@ Test: tools/ci/check-symbols.sh (no exit, _exit or abort in the objects).
 
 --- a/src/language/init.c
 +++ b/src/language/init.c
-@@ -648,7 +648,7 @@ static void
+@@ -649,7 +649,7 @@ pari_handle_SIGINT(void)
  pari_handle_SIGINT(void)
  {
  #ifdef _WIN32
@@ -17,24 +17,26 @@ Test: tools/ci/check-symbols.sh (no exit, _exit or abort in the objects).
  #else
    cb_pari_sigint();
  #endif
-@@ -1227,16 +1227,6 @@ pari_thread_start(struct pari_thread *t)
+@@ -1227,18 +1227,8 @@ pari_thread_start(struct pari_thread *t)
+ /*********************************************************************/
  /*                       LIBPARI INIT / CLOSE                        */
  /*********************************************************************/
- 
+-
 -static void
 -pari_exit(void)
 -{
 -  err_printf("  ***   Error in the PARI system. End of program.\n");
 -  exit(1);
 -}
--
--static void
+ 
+ static void
 -dflt_err_recover(long errnum) { (void) errnum; pari_exit(); }
 -
- static void
+-static void
  dflt_pari_quit(long err) { (void)err; /*do nothing*/; }
  
-@@ -1260,7 +1250,9 @@ pari_init_opts(size_t parisize, ulong maxprime, ulong init_opts)
+ /* initialize PARI data. Initialize [new|old]fun to NULL for default set. */
+@@ -1261,7 +1251,9 @@ pari_init_opts(size_t parisize, ulong maxprime, ulong 
    cb_pari_start_output = NULL;
    cb_pari_sigint = dflt_sigint_fun;
    cb_pari_long_help = NULL;

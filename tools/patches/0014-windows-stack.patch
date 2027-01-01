@@ -1,0 +1,86 @@
+On Windows, commit the PARI stack as it grows.
+
+Without mmap() PARI allocated the largest size the stack may reach at once, so
+a large parisizemax took that much memory from the start. VirtualAlloc() can
+reserve the addresses and commit memory later, as mmap() and mprotect() do on
+Unix, and give it back after the computation.
+
+Test: selftest "stack grows up to its limit" and "memory of the largest stack",
+on Windows.
+
+--- a/src/language/init.c
++++ b/src/language/init.c
+@@ -873,7 +873,26 @@ pari_add_defaults_module(entree *ep)
+ /*                       PARI MAIN STACK                             */
+ /*********************************************************************/
+ 
+-#ifdef HAS_MMAP
++#if defined(HAS_MMAP) || defined(_WIN32)
++#ifdef _WIN32
++/* The page size on every processor Windows runs on. Address space is reserved
++ * in one piece and memory is committed as the stack grows. */
++#define PARI_STACK_ALIGN (4096)
++static void *
++pari_mainstack_malloc(size_t size) { return win32_stack_reserve(size); }
++static void
++pari_mainstack_mfree(void *s, size_t size)
++{ (void)size; win32_stack_release(s); }
++static void
++pari_mainstack_mreset(pari_sp from, pari_sp to)
++{
++  if (from < to && !win32_stack_decommit((void*)from, to - from))
++    pari_err(e_MEM);
++}
++static int
++pari_mainstack_mextend(pari_sp from, pari_sp to)
++{ return win32_stack_commit((void*)from, to - from)? 0: -1; }
++#else
+ #define PARI_STACK_ALIGN (sysconf(_SC_PAGE_SIZE))
+ #ifndef MAP_ANONYMOUS
+ #define MAP_ANONYMOUS MAP_ANON
+@@ -953,6 +972,7 @@ pari_mainstack_mextend(pari_sp from, pari_sp to)
+   BLOCK_SIGINT_END;
+   return ret;
+ }
++#endif /* _WIN32 */
+ 
+ /* Set actual stack size to the given size. This sets st->size and
+  * st->bot. If not enough system memory is available, this can fail.
+--- a/src/systems/mingw/mingw.c
++++ b/src/systems/mingw/mingw.c
+@@ -74,6 +74,22 @@ win32_set_codepage(void)
+   SetConsoleOutputCP( GetACP() );
+ }
+ 
++/* PARI's stack: size bytes of address space, and the part of it in use */
++void *
++win32_stack_reserve(size_t size)
++{ return VirtualAlloc(NULL, size, MEM_RESERVE, PAGE_NOACCESS); }
++
++int
++win32_stack_commit(void *from, size_t size)
++{ return VirtualAlloc(from, size, MEM_COMMIT, PAGE_READWRITE) != NULL; }
++
++int
++win32_stack_decommit(void *from, size_t size)
++{ return VirtualFree(from, size, MEM_DECOMMIT) != 0; }
++
++void
++win32_stack_release(void *s) { (void)VirtualFree(s, 0, MEM_RELEASE); }
++
+ extern int win32ctrlc, win32alrm;
+ static HANDLE hTimerQueue = NULL;
+ 
+--- a/src/systems/mingw/mingw.h
++++ b/src/systems/mingw/mingw.h
+@@ -18,6 +18,10 @@ void win32_set_codepage(void);
+ int win32_terminal_width(void);
+ int win32_terminal_height(void);
+ void win32_set_codepage(void);
++void *win32_stack_reserve(size_t size);
++int win32_stack_commit(void *from, size_t size);
++int win32_stack_decommit(void *from, size_t size);
++void win32_stack_release(void *s);
+ void win32_alarm(unsigned int s);
+ long win32_timer(void);
+ long win32_nbthreads(void);

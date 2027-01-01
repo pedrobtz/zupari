@@ -8,7 +8,7 @@ vendored tree).
 
 --- a/src/language/paricfg.c
 +++ b/src/language/paricfg.c
-@@ -18,6 +18,6 @@ const char *paricfg_version = PARIVERSION;
+@@ -18,6 +18,6 @@ const char *paricfg_vcsversion = PARI_VCSVERSION;
  const char *paricfg_buildinfo = PARIINFO;
  const long  paricfg_version_code = PARI_VERSION_CODE;
  const char *paricfg_vcsversion = PARI_VCSVERSION;
