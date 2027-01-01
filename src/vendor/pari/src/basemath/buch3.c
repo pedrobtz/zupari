@@ -811,6 +811,7 @@ minimforunits(GEN nf, long BORNE, ulong w)
   {
     do
     {
+      CHECK_CTRLC
       if (k>1)
       {
         long l = k-1;

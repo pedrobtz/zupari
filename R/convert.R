@@ -39,9 +39,9 @@ as.pari <- function(x) {
   call <- sys.call()
   x <- check_value(x, call)
   if (inherits(x, "zupari_gen")) {
-    return(x)
+    return(native(zupari_check, x, call = call))
   }
-  reply(.Call(zupari_value, x, 0L, Cstack_info()), call)
+  native(zupari_value, x, 0L, Cstack_info(), call = call)
 }
 
 #' Real numbers with a stated precision
@@ -91,7 +91,7 @@ pari_real <- function(x, precision) {
   if (is.integer(x)) {
     storage.mode(x) <- "double"
   }
-  reply(.Call(zupari_value, x, as.integer(precision), Cstack_info()), call)
+  native(zupari_value, x, as.integer(precision), Cstack_info(), call = call)
 }
 
 #' Convert a PARI value to an R number or list
@@ -147,19 +147,19 @@ NULL
 #' @rdname as.double.zupari_gen
 #' @export
 as.integer.zupari_gen <- function(x, ...) {
-  reply(.Call(zupari_numbers, x, TRUE, Cstack_info()), sys.call())
+  native(zupari_numbers, x, TRUE, Cstack_info(), call = sys.call())
 }
 
 #' @rdname as.double.zupari_gen
 #' @export
 as.double.zupari_gen <- function(x, ...) {
-  reply(.Call(zupari_numbers, x, FALSE, Cstack_info()), sys.call())
+  native(zupari_numbers, x, FALSE, Cstack_info(), call = sys.call())
 }
 
 #' @rdname as.double.zupari_gen
 #' @export
 as.list.zupari_gen <- function(x, ...) {
-  reply(.Call(zupari_elements, x, Cstack_info()), sys.call())
+  native(zupari_elements, x, Cstack_info(), call = sys.call())
 }
 
 # The one rule for an R value on its way into PARI: exact, or an error. Returns

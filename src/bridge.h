@@ -4,18 +4,27 @@
  * headers include this one and no PARI header. Both see only plain C types
  * here: PARI redefines `long` on Windows x64, so `long` must not appear.
  *
- * It links without R (tools/replay). Nothing here calls back into R, and no
- * PARI jump leaves this interface. */
+ * It links without R (tools/replay). Nothing here calls back into the host, but
+ * for the check that zp_on_poll() sets, and no PARI jump leaves this interface. */
 #ifndef ZUPARI_BRIDGE_H
 #define ZUPARI_BRIDGE_H
 
 #include <stddef.h>
 
+/* How an interrupt reaches a computation. On Unix SIGINT jumps out of it. On
+ * Windows that cannot be done, so PARI looks for one while it computes. The
+ * second way also works on Unix, for tests: -DPARI_POLL_INTERRUPTS. */
+#if defined(_WIN32) && !defined(PARI_POLL_INTERRUPTS)
+#  define PARI_POLL_INTERRUPTS
+#endif
+
 typedef enum {
   ZP_OK = 0,
   ZP_ERROR,       /* PARI raised an error: zp_error_name(), zp_error_message() */
   ZP_RESIZED,     /* PARI's stack was resized, which abandons the evaluation */
+  ZP_INTERRUPTED, /* the user stopped the computation */
   ZP_BUSY,        /* called while another entry is running */
+  ZP_STALE,       /* a handle from before zp_stop() */
   ZP_NOT_STARTED,
   ZP_NO_MEMORY,
   ZP_NO_VALUE,    /* source text given as a value has none, like a loop */
@@ -69,9 +78,20 @@ typedef struct {
  * turns PARI's `secure` on. Starting twice is ZP_OK and changes nothing. */
 zp_status zp_start(size_t stack, size_t stack_max);
 
-/* Free everything PARI holds, every handle included. Safe when PARI is not
- * running. */
-void zp_stop(void);
+/* Free everything PARI holds. A handle then holds no value: it is ZP_STALE, also
+ * after a new start, and is still given to zp_free(). Safe when PARI is not
+ * running. 0: an entry is running, and nothing was done. */
+int zp_stop(void);
+
+/* A handle that is not stale. */
+int zp_is_live(void *value);
+
+/* Where PARI_POLL_INTERRUPTS is set: a function that says whether the user wants
+ * to stop. It is called about ten times a second, in the thread of the entry,
+ * while PARI is computing. It must return, and not by a jump. What it calls here
+ * is refused with ZP_BUSY, but for zp_free(), which waits. Elsewhere it is never
+ * called. */
+void zp_on_poll(int (*wants_to_stop)(void));
 
 /* The options in force, or the defaults before the start. PARI rounds
  * stack_max up to whole pages, and lowers it when the system refuses. */
@@ -87,8 +107,10 @@ void zp_c_stack(size_t room);
 
 /* Every entry goes through this: call body(data) with PARI's errors caught,
  * and give PARI its whole stack back afterwards, whatever happened. `body` may
- * be left by a jump at any PARI call, so it holds no resource of its own, and
- * it copies what must survive off the PARI stack. */
+ * be left by a jump at any point, so it holds no resource of its own, and it
+ * copies what must survive off the PARI stack. SIGINT belongs to this function
+ * while it runs, and to the host again when it returns. An interrupt that came
+ * in between is always ZP_INTERRUPTED, even if it came too late to save work. */
 zp_status zp_run(void (*body)(void *), void *data);
 
 /* Evaluate GP source text. *value becomes a handle: a copy on the heap, which
@@ -116,7 +138,7 @@ zp_status zp_call(const char *name, const zp_arg *x, int n, void **value);
  * most and returns how many there are. Not an entry. */
 size_t zp_functions(const char **names, const char **codes, size_t n);
 
-/* The shape of a handle's value. A list of GP is a vector here, and what is
+/* The shape of a live handle's value. A list of GP is a vector here, and what is
  * neither vector nor matrix is a scalar. Not an entry: it runs no PARI code. */
 zp_shape zp_shape_of(void *value);
 
@@ -132,8 +154,11 @@ zp_status zp_numbers(void *value, double *doubles, int *integers, size_t *at);
 /* The value as GP source text, in full. */
 zp_status zp_text(void *value, const char **text);
 
-/* Free a handle. Keeps the strings below valid. */
+/* Free a handle, at any time. Keeps the strings below valid. */
 void zp_free(void *value);
+
+/* The PARI value of a live handle, for the drivers in tools/. */
+void *zp_pari_value(void *value);
 
 /* PARI's version, such as "2.19.1". Asks the running library. */
 zp_status zp_version(const char **text);

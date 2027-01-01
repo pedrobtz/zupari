@@ -3456,8 +3456,10 @@ FILE *
 pari_host_fopen(const char *s, const char *mode)
 {
 #ifdef PARI_NO_FILES
+  /* not a constant: GCC would follow it to fputc() and warn */
+  static FILE *volatile none = NULL;
   (void)s; (void)mode;
-  pari_err(e_ARCH,"files"); return NULL;/*LCOV_EXCL_LINE*/
+  pari_err(e_ARCH,"files"); return none;/*LCOV_EXCL_LINE*/
 #else
   return fopen(s, mode);
 #endif

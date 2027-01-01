@@ -875,6 +875,7 @@ shift_cache(forprime_t *T)
 ulong
 u_forprime_next(forprime_t *T)
 {
+  CHECK_CTRLC
   if (T->strategy == PRST_diffptr)
   {
     for(;;)
@@ -1009,6 +1010,7 @@ NEXT_CHUNK:
       if (T->p > T->b) return 0;
     }
     else do {
+      CHECK_CTRLC
       T->p += T->q;
       if (T->p < T->q || T->p > T->b) { T->p = 0; break; } /* overflow */
     } while (!uisprime(T->p));

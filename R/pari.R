@@ -51,7 +51,7 @@
 pari <- function(text) {
   call <- sys.call()
   text <- check_text(text, call)
-  value <- reply(.Call(zupari_eval, text, Cstack_info()), call)
+  value <- native(zupari_eval, text, Cstack_info(), call = call)
   if (is.null(value)) invisible(NULL) else value
 }
 

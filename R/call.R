@@ -92,7 +92,7 @@ call_pari <- function(name, args, call) {
   }
   given <- !vapply(args, is.null, NA)
   args[given] <- lapply(args[given], check_value, call)
-  value <- reply(.Call(zupari_call, name, unname(args), Cstack_info()), call)
+  value <- native(zupari_call, name, unname(args), Cstack_info(), call = call)
   if (is.null(value)) invisible(NULL) else value
 }
 
@@ -114,7 +114,7 @@ check_name <- function(name, call) {
 # PARI's own table, for the test that calls one function of each signature. The
 # names that are not for users are operators and helpers of PARI, like "_+_".
 gp_functions <- function() {
-  table <- reply(.Call(zupari_functions), NULL)
+  table <- native(zupari_functions, call = NULL)
   names(table) <- c("name", "signature")
   table <- as.data.frame(table)
   table[grepl("^[A-Za-z]", table$name), ]

@@ -56,7 +56,7 @@ pari_options <- function(stack = NULL, stack_max = NULL, precision = NULL) {
 
 # The options in force, after setting them to `wanted` unless that is NULL.
 read_options <- function(wanted, call) {
-  values <- reply(.Call(zupari_options, wanted), call)
+  values <- native(zupari_options, wanted, call = call)
   names(values) <- c("stack", "stack_max", "precision")
   as.list(values)
 }

@@ -10,6 +10,9 @@
 #ifdef _WIN32
 #  include <windows.h>
 #  include <psapi.h>
+#else
+#  include <pthread.h>
+#  include <unistd.h>
 #endif
 
 #include "pari.h"
@@ -184,6 +187,141 @@ host_still_handles(int sig)
 }
 #endif
 
+/*************************** interrupts ******************************/
+static double
+now(void)
+{
+#ifdef _WIN32
+  return (double)GetTickCount64() / 1000;
+#else
+  struct timespec t;
+  clock_gettime(CLOCK_MONOTONIC, &t);
+  return (double)t.tv_sec + 1e-9 * (double)t.tv_nsec;
+#endif
+}
+
+static double stop_at; /* when the user wants to stop */
+
+#ifdef PARI_POLL_INTERRUPTS
+static int asked, busy;
+static void *to_free;
+static int
+wants_to_stop(void)
+{
+  void *none;
+  asked++;
+  /* what a host can do in here: collect garbage, and try to come back in */
+  zp_free(to_free); to_free = NULL;
+  if (zp_eval("2", &none) != ZP_BUSY || zp_stop()) busy = 0;
+  return now() >= stop_at;
+}
+static int interrupt_after(double wait) { stop_at = now() + wait; return 1; }
+static void interrupt_done(void) { stop_at = HUGE_VAL; }
+#else
+static pthread_t main_thread, sender;
+static int to_itself; /* the signal comes to another thread than PARI's */
+static void *
+send(void *wait)
+{
+  double left = *(double *)wait - now();
+  if (left > 0) usleep((useconds_t)(1e6 * left));
+  pthread_kill(to_itself ? pthread_self() : main_thread, SIGINT);
+  return NULL;
+}
+static int
+interrupt_after(double wait)
+{
+  main_thread = pthread_self();
+  stop_at = now() + wait;
+  return !pthread_create(&sender, NULL, send, &stop_at);
+}
+static void interrupt_done(void) { pthread_join(sender, NULL); }
+#endif
+
+/* A busy machine can hold up one try. A loop that does not look for an interrupt
+ * holds up every one: each of these runs for 10 seconds at least. */
+static int
+stops(const char *code)
+{
+  int try;
+  double late = 0;
+  for (try = 0; try < 3; try++)
+  {
+    const char *text;
+    zp_status status;
+    if (!interrupt_after(0.2)) return 0;
+    status = evaluate(code, &text);
+    late = now() - stop_at;
+    interrupt_done();
+    if (status != ZP_INTERRUPTED)
+    {
+      fprintf(stderr, "  %s: status %d, %s\n", code, (int)status, zp_error_message());
+      return 0;
+    }
+    if (!gives("factor(2^64+1)", "[274177, 1; 67280421310721, 1]")) return 0;
+    if (late < 1) return 1;
+    if (late > 5) break;
+  }
+  fprintf(stderr, "  %s: stopped after %.2f s\n", code, late);
+  return 0;
+}
+
+static void
+caught_in_block(void *data)
+{
+  (void)data;
+  pari_CATCH(CATCH_ALL) { *(int *)data = PARI_SIGINT_block == 0; }
+  pari_TRY { (void)newblock(~(size_t)0 / 64); }
+  pari_ENDCATCH
+}
+
+/* A handle that is freed while PARI runs keeps its value until the end. */
+static void
+free_inside(void *data)
+{
+  GEN z = (GEN)zp_pari_value(data);
+  zp_free(data);
+  if (!gequal(z, gp_read_str("[2^100,x]"))) pari_err(e_MISC, "gone");
+}
+
+#ifndef PARI_POLL_INTERRUPTS
+/* Interrupt at any moment, and compute again. */
+static int
+any_moment(void)
+{
+  static const struct { const char *code, *value; } work[] = {
+    { "bnfinit(x^3-x^2+30*x+7).cyc", NULL }, { "factor(2^137-1)", NULL },
+    { "#Str(3^200000/7^50000)", NULL }, { "ellanalyticrank(ellinit([0,0,1,-7,6]))[1]", "3" },
+    { "vecsum(vector(20000,i,i^2))", "2666866670000" },
+    { "s=0;forprime(p=2,10^5,s+=p);s", "454396537" },
+    { "iferr(factor(10^40+1);1/0,E,errname(E))", "\"e_INV\"" }
+  };
+  enum { N = sizeof(work) / sizeof(*work) };
+  char *want[N];
+  const char *text;
+  int i, good = 1, hits = 0;
+  for (i = 0; i < N; i++)
+  {
+    good = good && evaluate(work[i].code, &text) == ZP_OK;
+    want[i] = (char *)malloc(strlen(text) + 1); strcpy(want[i], text);
+    if (work[i].value) good = good && !strcmp(text, work[i].value);
+  }
+  for (i = 0; i < 400 && good; i++)
+  {
+    int k = i % N;
+    zp_status status;
+    if (!interrupt_after(1e-6 * (double)(i * 7919 % 20011))) return 0;
+    status = evaluate(work[k].code, &text);
+    good = status == ZP_INTERRUPTED || (status == ZP_OK && !strcmp(text, want[k]));
+    hits += status == ZP_INTERRUPTED;
+    interrupt_done();
+    good = good && gives(work[k].code, want[k]);
+  }
+  for (i = 0; i < N; i++) free(want[i]);
+  return good && hits > 50;
+}
+#endif
+
 /* name(12, 18), or as many of the two as n says */
 static int
 calls(const char *name, int n, zp_status status, const char *want)
@@ -222,8 +360,18 @@ main(void)
     "default(log,3)", "psplothraw([1,2],[1,2])", "psploth(x=0,1,x)",
     "iferr(read(\"selftest.secret\"),E,error(E))"
   };
-  char line[64];
-  void *value;
+  static const char *loops[] = {
+    "factor(nextprime(10^45)*nextprime(3*10^45))",
+    "while(1,iferr(factor(nextprime(10^45)*nextprime(3*10^45)),E,0))",
+    "iferr(for(i=1,10^10,),E,0)",
+    "for(i=1,10^10,)", "while(1,)", "forprime(p=2,10^11,)",
+    "10^(10^7)\\3^(10^6)", "primepi(10^14)",
+    "qfminim(matid(20),30,0)", "qfrep(matid(12),80)",
+    "localprec(2*10^6);exp(1/3)",
+    "for(i=1,99,matker(matrix(9000,9000,i,j,(i*j+i^2)%2)*Mod(1,2)))"
+  };
+  char line[80];
+  void *value, *old;
   zp_options o;
   const char *text;
   int i, yes = 0, good = 1;
@@ -318,6 +466,41 @@ main(void)
         "secure is on and stays on");
 
   check(handles(), "handles freed in any order");
+  check(zp_eval("[2^100,x]", &value) == ZP_OK && zp_run(free_inside, value) == ZP_OK,
+        "a handle freed while PARI runs");
+
+  good = 0;
+  check(zp_run(caught_in_block, &good) == ZP_OK && good,
+        "an error that is caught leaves interrupts unblocked");
+
+  /* interrupts */
+  o = zp_get_options(); o.stack_max = 1000000000;
+  check(zp_set_options(o) == ZP_OK, "room for long computations");
+#ifdef PARI_POLL_INTERRUPTS
+  zp_on_poll(wants_to_stop); stop_at = HUGE_VAL; busy = 1;
+  zp_eval("[1,2]", &to_free);
+  check(gives("for(i=1,10^8,);17", "17") && asked > 0 && busy && !to_free,
+        "the host looks around while PARI runs");
+#endif
+  for (i = 0; i < (int)(sizeof(loops)/sizeof(*loops)); i++)
+  {
+    snprintf(line, sizeof(line), "interrupt: %.50s", loops[i]);
+    check(stops(loops[i]), line);
+  }
+#ifndef PARI_POLL_INTERRUPTS
+  check(host_still_handles(SIGINT) && raises("1/0", "e_INV")
+        && host_still_handles(SIGINT) && gives("1", "1")
+        && host_still_handles(SIGINT), "SIGINT is the host's after each entry");
+  to_itself = 1;
+  check(stops(loops[0]), "interrupt: in another thread");
+  to_itself = 0;
+  check(any_moment(), "interrupt: at any moment");
+  signal(SIGINT, SIG_IGN);
+  (void)interrupt_after(0.05);
+  check(gives("for(i=1,10^7,);2", "2"), "interrupt: ignored where the host ignores it");
+  interrupt_done();
+  signal(SIGINT, host_handler);
+#endif
 
   /* numbers in and out, exactly */
   check(operates("+", 9007199254740992., 1, "9007199254740993")
@@ -373,11 +556,16 @@ main(void)
 
   for (i = 0, good = 1; i < 3; i++)
   {
+    zp_eval("7", &old);
     zp_stop();
-    good = good && evaluate("1", &text) == ZP_NOT_STARTED
+    good = good && !zp_is_live(old) && evaluate("1", &text) == ZP_NOT_STARTED
       && zp_start(4000000, 64000000) == ZP_OK && gives("bnfinit(x^2+23).no", "3");
+    good = good && zp_text(old, &text) == ZP_STALE && !*text
+      && zp_elements(old, &value, 1) == ZP_STALE && !value
+      && zp_numbers(old, x, NULL, &at) == ZP_STALE && gives("1+1", "2");
+    zp_free(old);
   }
-  check(good, "stop and start again");
+  check(good, "stop and start again, with a handle from before");
   zp_stop();
   check(zp_start(600000, 0) == ZP_OK && gives("2^100+1", "1267650600228229401496703205377"),
         "start with a small stack");

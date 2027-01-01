@@ -145,7 +145,7 @@ round_trip(const char *code, void *x)
   char *copy;
   void *y = NULL;
   pair p;
-  p.x = (GEN)x; p.y = NULL; p.yes = 0;
+  p.x = (GEN)zp_pari_value(x); p.y = NULL; p.yes = 0;
   if (!run(exact_body, &p) || !p.yes) return;
   if (TIMED(zp_text(x, &text)) != ZP_OK) return;
   copy = strdup(text);
@@ -154,7 +154,7 @@ round_trip(const char *code, void *x)
     zp_status status = TIMED(zp_eval(copy, &y));
     if (status == ZP_OK && y)
     {
-      p.y = (GEN)y;
+      p.y = (GEN)zp_pari_value(y);
       if (run(equal_body, &p) && !p.yes && !expired)
       {
         fprintf(stderr, "ORACLE: not equal to its own text\n%s\n-> %s\n", code, copy);
@@ -202,7 +202,7 @@ call_by_name(const uint8_t *data, size_t size, void *x)
   (void)TIMED(zp_call(names[hash % n], args, (int)(hash / n % 4), &value));
   zp_free(value);
   if (TIMED(zp_text(x, &text)) == ZP_OK && strcmp(text, before) && !expired
-      && !has_cache((GEN)x))
+      && !has_cache((GEN)zp_pari_value(x)))
   {
     fprintf(stderr, "ORACLE: %s changed its argument\n%s\n-> %s\n",
             names[hash % n], before, text);

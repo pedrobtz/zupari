@@ -239,3 +239,31 @@ Patches, in the order applied:
   Found by calling functions by name in tools/fuzz/harness.c under ASan. Test:
   selftest "helpers of PARI", and test-call.R.
 
+
+0021-poll-in-long-loops.patch
+  Look for an interrupt in every long loop.
+
+  Where an interrupt cannot jump out of its handler, as on Windows, PARI looks at
+  a flag in new_chunk() and between the instructions of GP code. A loop that does
+  neither ran to its end, for minutes: for(i=1,10^10,), whose body has no
+  instructions, the division of large numbers, the enumeration of short vectors,
+  counting primes, and elimination in matrices over small fields. Each of them
+  now looks as well. They were found by timing how long the flag waited, over
+  PARI's own test suite and over about 130 computations that are longer.
+
+  The flag is volatile, because another thread sets it. PARI_POLL_INTERRUPTS turns
+  the same code on elsewhere, to test it.
+
+  Test: selftest "interrupt", on Windows and in the polling build of platform.sh;
+  test-interrupt.R.
+
+
+0022-errors-unblock-interrupts.patch
+  Leave every interrupt-blocked section when an error is raised.
+
+  An error inside BLOCK_SIGINT_START skips BLOCK_SIGINT_END: newblock() without
+  memory, or a copy of a value that is too deep. If iferr() caught it, interrupts
+  stayed blocked for the rest of the computation.
+
+  Test: selftest "an error that is caught leaves interrupts unblocked".
+

@@ -672,6 +672,8 @@ divrr(GEN x, GEN y)
     LOCAL_HIREMAINDER;
     LOCAL_OVERFLOW;
 
+    CHECK_CTRLC
+
     if (uel(r1,1) == y0) { qp = ULONG_MAX; k = addll(y0,r1[2]); }
     else
     {
@@ -847,6 +849,8 @@ DIVIDE: /* quotient is nonzero */
     ulong k, qp;
     LOCAL_HIREMAINDER;
     LOCAL_OVERFLOW;
+
+    CHECK_CTRLC
 
     if (uel(r1,1) == y0)
     {

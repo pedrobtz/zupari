@@ -1,0 +1,18 @@
+Leave every interrupt-blocked section when an error is raised.
+
+An error inside BLOCK_SIGINT_START skips BLOCK_SIGINT_END: newblock() without
+memory, or a copy of a value that is too deep. If iferr() caught it, interrupts
+stayed blocked for the rest of the computation.
+
+Test: selftest "an error that is caught leaves interrupts unblocked".
+
+--- a/src/language/init.c
++++ b/src/language/init.c
+@@ -1918,6 +1918,7 @@ pari_err(int numerr, ...)
+     numerr = err_get_num(E);
+   }
+   global_err_data = E;
++  PARI_SIGINT_block = 0; /* the jump skips BLOCK_SIGINT_END */
+   if (*iferr_env) siglongjmp(*iferr_env, numerr);
+   mt_err_recover(numerr);
+   va_end(ap);

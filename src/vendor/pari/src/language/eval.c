@@ -891,6 +891,7 @@ closure_eval(GEN C)
   if (PARI_stack_limit && PARI_STACK_TOP(stackelt) <= PARI_stack_limit)
     pari_err(e_MISC, "deep recursion");
 #endif
+  CHECK_CTRLC /* here too: code without instructions, as in for(i=a,b,) */
   t = trace_push(0, C);
   if (lg(C)==8)
   {

@@ -277,6 +277,7 @@ F3m_ker_sp(GEN x, long deplin)
   for (k=1; k<=n; k++)
   {
     GEN xk = gel(x,k);
+    CHECK_CTRLC
     for (j=1; j<=m; j++)
       if (F2v_coeff(c,j) && F3v_coeff(xk,j)) break;
     if (j>m)

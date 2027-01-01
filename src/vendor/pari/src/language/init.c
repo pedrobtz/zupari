@@ -649,8 +649,9 @@ THREAD VOLATILE int PARI_SIGINT_block = 0, PARI_SIGINT_pending = 0;
 static void
 dflt_sigint_fun(void) { pari_err(e_MISC, "user interrupt"); }
 
-#if defined(_WIN32) || defined(__CYGWIN32__)
-int win32ctrlc = 0, win32alrm = 0;
+#ifdef PARI_POLL_INTERRUPTS
+volatile int win32ctrlc = 0;
+int win32alrm = 0;
 void
 dowin32ctrlc(void)
 {
@@ -1917,6 +1918,7 @@ pari_err(int numerr, ...)
     numerr = err_get_num(E);
   }
   global_err_data = E;
+  PARI_SIGINT_block = 0; /* the jump skips BLOCK_SIGINT_END */
   if (*iferr_env) siglongjmp(*iferr_env, numerr);
   mt_err_recover(numerr);
   va_end(ap);
