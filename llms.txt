@@ -52,7 +52,12 @@ pak::pak("pedrobtz/zupari")
 
 GPL, version 2 or later, because PARI is.
 
-# 
+# Package index
+
+## All functions
+
+- [`pari_version()`](https://pedrobtz.github.io/zupari/reference/pari_version.md)
+  : Version of the PARI library
 
 # Articles
 
