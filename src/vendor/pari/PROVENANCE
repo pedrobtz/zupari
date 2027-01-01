@@ -1,0 +1,104 @@
+PARI 2.19.1, GPL-2.0-or-later (COPYING, AUTHORS)
+Source: https://pari.math.u-bordeaux.fr/pub/pari/unix/pari-2.19.1.tar.gz
+SHA-256: 419553b11ff8c3ecb8e9031b7d91d7cee003a5d721e685fcb499565c96fe2943
+
+Written by tools/vendor/import.sh. Do not edit anything in this directory:
+change a file in tools/patches/ or tools/vendor/ and run the script again.
+
+src/        a subset of the tarball's src/, with the patches below applied and
+            integer constants widened for Windows x64 (tools/vendor/llp64.sed)
+generated/  what upstream's Configure and Makefile would generate, for the
+            portable C kernel; paricfg.h covers every platform
+
+Patches, in the order applied:
+
+0001-no-process-streams.patch
+  Never touch the process's stdin, stdout and stderr.
+
+  They belong to R: text written to them bypasses R's console, and reading
+  stdin would take the input of the R session. pari_infile, pari_outfile and
+  pari_errfile start as NULL; the host sets them, or its own PariOUT. With no
+  input, input() and a prompt raise an error instead of waiting.
+
+  Test: tools/ci/check-symbols.sh (no stdout, stderr or puts in the objects);
+  selftest "streams" and "input".
+
+
+0002-bounded-formatting.patch
+  Use snprintf() with the buffer's size, and give it long long.
+
+  CRAN's check reports sprintf(). A PARI long is a long long on Windows x64, so
+  "%ld" in a C library format reads the wrong number of bytes there. pari_printf
+  and its relatives are PARI's own and are unchanged.
+
+  Test: tools/ci/check-symbols.sh (no sprintf); the replay, whose printed reals,
+  colours and error messages go through these calls, on Windows above all.
+
+
+0003-no-process-exit.patch
+  Never end the process.
+
+  The default recovery from an error called exit(1), and the fifth unanswered
+  Ctrl-C on Windows called _exit(3). Both would end the R session. The host sets
+  cb_pari_err_recover instead (src/bridge.c).
+
+  Test: tools/ci/check-symbols.sh (no exit, _exit or abort in the objects).
+
+
+0004-no-programs-or-foreign-code.patch
+  Add switches that compile out pipes and install(), and finish upstream's own
+  switches for getenv() and alarm().
+
+  GP source text can start programs (system, extern, externstr, fileextern, a
+  file named *.gz, the pretty-printer), load a shared library (install), read
+  the environment (getenv) and raise SIGALRM (alarm), which ends an R process
+  that has no handler for it. PARI_NO_PIPES and PARI_NO_INSTALL are new; the rest
+  follows from macros that generated/paricfg.h leaves undefined. On Windows,
+  getenv() answered 0, "not defined", instead of refusing, alarm() ignored the
+  switch, and start-up read the registry and changed the environment to find a
+  PDF viewer. Each feature now raises e_ARCH.
+
+  Test: selftest "blocked"; tools/ci/check-symbols.sh (no system, popen, dlopen,
+  getenv, alarm or fork).
+
+
+0005-no-compile-date.patch
+  Do not compile the date into the library.
+
+  __DATE__ makes two builds of the same source differ, and compilers warn about
+  it under -Wdate-time. paricfg.h supplies a fixed text.
+
+  Test: tools/ci/check-symbols.sh (two builds aside, __DATE__ is absent from the
+  vendored tree).
+
+
+0006-realloc-unblocks-interrupts.patch
+  Leave the interrupt-blocked section before raising an error.
+
+  pari_realloc_ip() raised e_MEM between BLOCK_SIGINT_START and BLOCK_SIGINT_END.
+  The jump skipped the second, so every later interrupt was only noted and never
+  acted upon.
+
+  Test: selftest "a failed realloc leaves interrupts unblocked".
+
+
+0007-windows-file-exists.patch
+  Compare GetFileAttributesA() with INVALID_FILE_ATTRIBUTES.
+
+  Its result is 32 bits wide. ~0UL is 64 bits wide once the constants are widened
+  for Windows x64, so the comparison was always true: every file "existed", and
+  no name could be found for a temporary one.
+
+  Test: selftest "name of a temporary file", on Windows.
+
+
+0008-fft-read-past-the-end.patch
+  Test the length before reading the word.
+
+  muliifft_spliti() cuts an integer into blocks. For a block of zero words it
+  read one word past the end of the block before it looked at the length, and for
+  the last block that word is past the end of the integer. The value never
+  changed the result.
+
+  Test: the replay of upstream's "ispower" under AddressSanitizer.
+

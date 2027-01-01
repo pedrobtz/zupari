@@ -1,0 +1,612 @@
+Use snprintf() with the buffer's size, and give it long long.
+
+CRAN's check reports sprintf(). A PARI long is a long long on Windows x64, so
+"%ld" in a C library format reads the wrong number of bytes there. pari_printf
+and its relatives are PARI's own and are unchanged.
+
+Test: tools/ci/check-symbols.sh (no sprintf); the replay, whose printed reals,
+colours and error messages go through these calls, on Windows above all.
+
+--- a/src/basemath/buch2.c
++++ b/src/basemath/buch2.c
+@@ -4232,7 +4232,7 @@ START:
+         REL_t *rel;
+         if (DEBUGLEVEL)
+         {
+-          char str[64]; sprintf(str,"Buchall_param (%s)",precpb);
++          char str[64]; snprintf(str,sizeof(str),"Buchall_param (%s)",precpb);
+           pari_warn(warnprec,str,PREC);
+         }
+         nf = _nfnewprec(nf, PREC, &nfisclone);
+--- a/src/basemath/perm.c
++++ b/src/basemath/perm.c
+@@ -760,7 +760,7 @@ perm_to_GAP(GEN p)
+         {
+           s[c++] = ','; s[c++] = ' ';
+         }
+-        sprintf(s+c,"%ld",z[j]);
++        snprintf(s+c,nb-c,"%lld",(pari_llong)z[j]);
+         while(s[c++]) /* empty */;
+         c--;
+       }
+--- a/src/graph/plotport.c
++++ b/src/graph/plotport.c
+@@ -1546,8 +1546,10 @@ plotrecthrawin(GEN fmt, PARI_plot *W, long ne, dblPointList *data, long flags)
+     /* left/right/top/bottom margin */
+     if (!(flags&PLOT_NOMINMAX))
+     {
+-      sprintf(YSML,"%.5g", ysml); sprintf(YBIG,"%.5g", ybig);
+-      sprintf(XSML,"%.5g", xsml); sprintf(XBIG,"%.5g", xbig);
++      snprintf(YSML,sizeof(YSML),"%.5g", ysml);
++      snprintf(YBIG,sizeof(YBIG),"%.5g", ybig);
++      snprintf(XSML,sizeof(XSML),"%.5g", xsml);
++      snprintf(XBIG,sizeof(XBIG),"%.5g", xbig);
+       /* left margin has y labels with hgap on both sides of text */
+       lm = maxss(strlen(YSML), strlen(YBIG)) * W->fwidth + 2*W->hunit-1;
+     }
+--- a/src/graph/plottty.c
++++ b/src/graph/plottty.c
+@@ -49,7 +49,7 @@ dsprintf9(double d, char *buf)
+   int i = 10;
+ 
+   while (--i >= 0) {
+-    sprintf(buf, "%9.*g", i, d);
++    snprintf(buf, 20, "%9.*g", i, d);
+     if (strlen(buf) <= 9) break;
+   }
+   return buf;
+@@ -152,7 +152,7 @@ pariplot(void* E, GEN (*fun)(void *E, GEN x), GEN a, GEN b, GEN ysmlu,GEN ybigu,
+   pari_putc('\n');
+   {
+     char line[10 + 32 + 32 + ISCR - 9];
+-    sprintf(line, "%10s%-9.7g%*.7g\n"," ",todbl(a),ISCR-9,todbl(b));
++    snprintf(line, sizeof(line), "%10s%-9.7g%*.7g\n"," ",todbl(a),ISCR-9,todbl(b));
+     pari_printf(line);
+   }
+ }
+--- a/src/headers/parigen.h
++++ b/src/headers/parigen.h
+@@ -14,6 +14,9 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA. */
+ 
+ /* This file defines the parameters of the GEN type               */
+ 
++/* for "%lld" and "%llu" in C library formats; before `long` is redefined */
++typedef long long pari_llong;
++typedef unsigned long long pari_ullong;
+ #ifdef _WIN64
+ typedef unsigned long long pari_ulong;
+ #define long long long
+--- a/src/language/compile.c
++++ b/src/language/compile.c
+@@ -2438,13 +2438,16 @@ closure_derivn(GEN G, long n)
+   code = GSTR((typ(t) == t_STR)? t: GENtoGENstr(G));
+   if (n > 1)
+   {
+-    text = cgetg(1+nchar2nlong(9+strlen(code)+n),t_STR);
+-    sprintf(GSTR(text), "derivn(%s,%ld)", code, n);
++    size_t sz = strlen(code) + 32;
++    text = cgetg(1+nchar2nlong(sz),t_STR);
++    snprintf(GSTR(text), sz, "derivn(%s,%lld)", code, (pari_llong)n);
+   }
+   else
+   {
+-    text = cgetg(1+nchar2nlong(4+strlen(code)),t_STR);
+-    sprintf(GSTR(text), (typ(t) == t_STR)? "%s'": "(%s)'",code);
++    size_t sz = strlen(code) + 4;
++    text = cgetg(1+nchar2nlong(sz),t_STR);
++    if (typ(t) == t_STR) snprintf(GSTR(text), sz, "%s'", code);
++    else snprintf(GSTR(text), sz, "(%s)'", code);
+   }
+   getcodepos(&pos);
+   dbgstart = code;
+--- a/src/language/default.c
++++ b/src/language/default.c
+@@ -229,7 +229,7 @@ sd_toggle(const char *v, long flag, const char *s, int *ptn)
+     if (n != !state)
+     {
+       char *t = stack_malloc(64 + strlen(s));
+-      (void)sprintf(t, "default: incorrect value for %s [0:off / 1:on]", s);
++      (void)snprintf(t, 64 + strlen(s), "default: incorrect value for %s [0:off / 1:on]", s);
+       pari_err(e_SYNTAX, t, v,v);
+     }
+     state = *ptn = n;
+@@ -255,8 +255,9 @@ sd_ulong_init(const char *v, const char *s, ulong *ptn, ulong Min, ulong Max,
+     if (n > Max || n < Min)
+     {
+       char *buf = stack_malloc(strlen(s) + 2 * 20 + 40);
+-      (void)sprintf(buf, "default: incorrect value for %s [%lu-%lu]",
+-                    s, Min, Max);
++      (void)snprintf(buf, strlen(s) + 2 * 20 + 40,
++                    "default: incorrect value for %s [%llu-%llu]",
++                    s, (pari_ullong)Min, (pari_ullong)Max);
+       pari_err(e_SYNTAX, buf, v,v);
+     }
+     *ptn = n;
+@@ -306,7 +307,7 @@ static void
+ err_intarray(char *t, char *p, const char *s)
+ {
+   char *b = stack_malloc(64 + strlen(s));
+-  sprintf(b, "incorrect value for %s", s);
++  snprintf(b, 64 + strlen(s), "incorrect value for %s", s);
+   pari_err(e_SYNTAX, b, p, t);
+ }
+ static GEN
+@@ -470,19 +471,21 @@ sd_colors(const char *v, long flag)
+     {
+       n = gp_colors[c];
+       if (n == c_NONE)
+-        sprintf(t,"no");
++        snprintf(t,s+sizeof(s)-t,"no");
+       else
+       {
+         decode_color(n,col);
+         if (n & (1L<<12))
+         {
+           if (col[0])
+-            sprintf(t,"[%ld,,%ld]",col[1],col[0]);
++            snprintf(t,s+sizeof(s)-t,"[%lld,,%lld]",
++                     (pari_llong)col[1],(pari_llong)col[0]);
+           else
+-            sprintf(t,"%ld",col[1]);
++            snprintf(t,s+sizeof(s)-t,"%lld",(pari_llong)col[1]);
+         }
+         else
+-          sprintf(t,"[%ld,%ld,%ld]",col[1],col[2],col[0]);
++          snprintf(t,s+sizeof(s)-t,"[%lld,%lld,%lld]",
++                   (pari_llong)col[1],(pari_llong)col[2],(pari_llong)col[0]);
+       }
+       t += strlen(t);
+       if (c < c_LAST - 1) { *t++=','; *t++=' '; }
+@@ -516,7 +519,7 @@ sd_format(const char *v, long flag)
+   if (flag == d_RETURN)
+   {
+     char *s = stack_malloc(64);
+-    (void)sprintf(s, "%c.%ld", fmt->format, fmt->sigd);
++    (void)snprintf(s, 64, "%c.%lld", fmt->format, (pari_llong)fmt->sigd);
+     return strtoGENstr(s);
+   }
+   if (flag == d_ACKNOWLEDGE)
+--- a/src/language/es.c
++++ b/src/language/es.c
+@@ -813,7 +813,7 @@ real0tostr(long ex, char format, char exp_char, long wanted_dec)
+     *buf++ = '0';
+     *buf++ = '.';
+     *buf++ = exp_char;
+-    sprintf(buf, "%ld", ex10(ex) + 1);
++    snprintf(buf, MAX_EXPO_LEN + 1, "%lld", (pari_llong)(ex10(ex) + 1));
+   }
+   return buf0;
+ }
+@@ -924,7 +924,7 @@ absrtostr(GEN x, int sp, char FORMAT, long wanted_dec)
+     wr_dec(buf, s, 1); buf += ls + 1;
+     if (sp) *buf++ = ' ';
+     *buf++ = exp_char;
+-    sprintf(buf, "%ld", point-1);
++    snprintf(buf, MAX_EXPO_LEN + 1, "%lld", (pari_llong)(point-1));
+   }
+   else if (point > 0) /* f format, write integer_part.fractional_part */
+   {
+@@ -1624,11 +1624,12 @@ term_get_color(char *s, long n)
+     decode_color(a,c);
+     if (c[1]<8) c[1] += 30; else c[1] += 82;
+     if (a & (1L<<12)) /* transparent background */
+-      sprintf(s, "\x1b[%ld;%ldm", c[0], c[1]);
++      snprintf(s, COLOR_LEN, "\x1b[%d;%dm", (int)c[0], (int)c[1]);
+     else
+     {
+       if (c[2]<8) c[2] += 40; else c[2] += 92;
+-      sprintf(s, "\x1b[%ld;%ld;%ldm", c[0], c[1], c[2]);
++      snprintf(s, COLOR_LEN, "\x1b[%d;%d;%dm",
++               (int)c[0], (int)c[1], (int)c[2]);
+     }
+   }
+   return s;
+@@ -2027,7 +2028,7 @@ uordinal(ulong i)
+     case 3: if (i%100!=13) k = 2;
+             break;
+   }
+-  sprintf(s, "%lu%s", i, suff[k]); return s;
++  snprintf(s, 23, "%llu%s", (pari_ullong)i, suff[k]); return s;
+ }
+ 
+ static char
+@@ -2044,7 +2045,11 @@ blancs(long nb) { while (nb-- > 0) pari_putc(' '); }
+ /* write an "address" */
+ static void
+ str_addr(pari_str *S, ulong x)
+-{ char s[128]; sprintf(s,"%0*lx", BITS_IN_LONG/4, x); str_puts(S, s); }
++{
++  char s[128];
++  snprintf(s,sizeof(s),"%0*llx", BITS_IN_LONG/4, (pari_ullong)x);
++  str_puts(S, s);
++}
+ static void
+ dbg_addr(ulong x) { pari_printf("[&=%0*lx] ", BITS_IN_LONG/4, x); }
+ /* write a "word" */
+@@ -2299,7 +2304,7 @@ get_var(long v, char *buf)
+ {
+   entree *ep = varentries[v];
+   if (ep) return (char*)ep->name;
+-  sprintf(buf,"t%d",(int)v); return buf;
++  snprintf(buf,32,"t%d",(int)v); return buf;
+ }
+ 
+ static void
+@@ -3816,7 +3821,7 @@ _path_expand(const char *s)
+   }
+   if (!dir) return pari_strdup(s);
+   ret = (char*)pari_malloc(strlen(dir) + strlen(t) + 1);
+-  sprintf(ret,"%s%s",dir,t); return ret;
++  snprintf(ret,strlen(dir) + strlen(t) + 1,"%s%s",dir,t); return ret;
+ }
+ 
+ /* expand environment variables in str, return a malloc'ed buffer
+@@ -3909,7 +3914,7 @@ pari_get_infile(const char *name, FILE *file)
+   ))
+   { /* compressed file (compress or gzip) */
+     char *cmd = stack_malloc(strlen(ZCAT) + l + 4);
+-    sprintf(cmd,"%s \"%s\"",ZCAT,name);
++    snprintf(cmd,strlen(ZCAT) + l + 4,"%s \"%s\"",ZCAT,name);
+     fclose(file);
+     return try_pipe(cmd, mf_IN);
+   }
+@@ -3938,7 +3943,7 @@ pari_fopengz(const char *s)
+ #endif
+   l = strlen(s);
+   name = stack_malloc(l + 3 + 1);
+-  strcpy(name, s); (void)sprintf(name + l, ".gz");
++  (void)snprintf(name, l + 3 + 1, "%s.gz", s);
+   f = fopen(name, "r");
+   pf = f ? pari_get_infile(name, f): NULL;
+   set_avma(av); return pf;
+@@ -3968,7 +3973,7 @@ forpath_next(forpath_t *T)
+   /* room for dir + '/' + s + '\0' */
+   t = (char*)pari_malloc(strlen(dir) + T->ls + 2);
+   if (!t) return NULL; /* can't happen but kills a warning */
+-  sprintf(t,"%s/%s", dir, T->s);
++  snprintf(t,strlen(dir) + T->ls + 2,"%s/%s", dir, T->s);
+   T->dir++; return t;
+ }
+ 
+@@ -3986,7 +3991,7 @@ try_name(char *name)
+   if (!file)
+   { /* try appending ".gp" to name */
+     s = stack_malloc(strlen(name)+4);
+-    sprintf(s, "%s.gp", name);
++    snprintf(s, strlen(name)+4, "%s.gp", name);
+     file = try_open(s);
+   }
+   if (file)
+@@ -4363,8 +4368,8 @@ check_magic(const char *name, FILE *f)
+ static void
+ write_magic(FILE *f)
+ {
+-  fprintf(f, MAGIC);
+-  fprintf(f, "%c", (char)sizeof(long));
++  fputs(MAGIC, f);
++  fputc((char)sizeof(long), f);
+   wr_long(ENDIAN_CHECK, f);
+   wr_long(BINARY_VERSION, f);
+ }
+@@ -4944,9 +4949,10 @@ init_unique(const char *s, const char *suf)
+   char *buf, salt[64];
+   size_t lpre, lsalt, lsuf;
+ #ifdef UNIX
+-  sprintf(salt,"-%ld-%ld", (long)getuid(), (long)getpid());
++  snprintf(salt,sizeof(salt),"-%lld-%lld",
++           (pari_llong)getuid(), (pari_llong)getpid());
+ #else
+-  sprintf(salt,"-%ld", (long)time(NULL));
++  snprintf(salt,sizeof(salt),"-%lld", (pari_llong)time(NULL));
+ #endif
+   lsuf = suf? strlen(suf): 0;
+   lsalt = strlen(salt);
+@@ -4958,7 +4964,7 @@ init_unique(const char *s, const char *suf)
+ #if defined(__EMX__) || defined(_WIN32)
+   swap_slash(buf);
+ #endif
+-  sprintf(buf + lpre, "%.8s%s", s, salt);
++  snprintf(buf + lpre, 8 + lsalt + 1, "%.8s%s", s, salt);
+   if (lsuf) strcat(buf, suf);
+   if (DEBUGLEVEL) err_printf("I/O: prefix for unique file/dir = %s\n", buf);
+   return buf;
+@@ -5036,7 +5042,7 @@ check_compress(const char *name)
+   ))
+   { /* compressed file (compress or gzip) */
+     char *cmd = stack_malloc(strlen(ZCAT) + l + 4);
+-    sprintf(cmd,"%s \"%s\"",ZCAT,name);
++    snprintf(cmd,strlen(ZCAT) + l + 4,"%s \"%s\"",ZCAT,name);
+     return gp_fileextern(cmd,"r");
+   }
+   return -1;
+--- a/src/language/eval.c
++++ b/src/language/eval.c
+@@ -763,7 +763,7 @@ get_next_label(const char *s, int member, char **next_fun)
+   /* e.g. (x->1/x)(0) instead of (x)->1/x */
+   if (t[0] == '-' && t[1] == '>') return NULL;
+   next_label = (char*)pari_malloc(t - s + 32);
+-  sprintf(next_label, "in %sfunction ", member? "member ": "");
++  snprintf(next_label, t - s + 32, "in %sfunction ", member? "member ": "");
+   u = *next_fun = next_label + strlen(next_label);
+   v = s;
+   while (v < t) *u++ = *v++;
+--- a/src/language/gplib.c
++++ b/src/language/gplib.c
+@@ -715,7 +715,7 @@ what_readline(void)
+ #ifdef READLINE
+   const char *v = READLINE;
+   char *s = stack_malloc(3 + strlen(v) + 8);
+-  (void)sprintf(s, "v%s %s", v, GP_DATA->use_readline? "enabled": "disabled");
++  (void)snprintf(s, 3 + strlen(v) + 8, "v%s %s", v, GP_DATA->use_readline? "enabled": "disabled");
+   return s;
+ #else
+   return (char*)"not compiled in";
+@@ -729,14 +729,14 @@ what_cc(void)
+ #ifdef GCC_VERSION
+ #  ifdef __cplusplus
+   s = stack_malloc(6 + strlen(GCC_VERSION) + 1);
+-  (void)sprintf(s, "(C++) %s", GCC_VERSION);
++  (void)snprintf(s, 6 + strlen(GCC_VERSION) + 1, "(C++) %s", GCC_VERSION);
+ #  else
+   s = stack_strdup(GCC_VERSION);
+ #  endif
+ #else
+ #  ifdef _MSC_VER
+   s = stack_malloc(32);
+-  (void)sprintf(s, "MSVC-%i", _MSC_VER);
++  (void)snprintf(s, 32, "MSVC-%i", _MSC_VER);
+ #  else
+   s = NULL;
+ #  endif
+@@ -745,35 +745,36 @@ what_cc(void)
+ }
+ 
+ static char *
+-convert_time(char *s, long delay)
++convert_time(char *s, size_t n, long delay)
+ {
++  char *end = s + n;
+   /* Do not do month and year: ambiguous definition and overflows 32 bits. */
+   if (delay >= 86400000)
+   {
+-    sprintf(s, "%ldd, ", delay / 86400000); s+=strlen(s);
++    snprintf(s, end-s, "%lldd, ", (pari_llong)(delay / 86400000)); s+=strlen(s);
+     delay %= 86400000;
+   }
+   if (delay >= 3600000)
+   {
+-    sprintf(s, "%ldh, ", delay / 3600000); s+=strlen(s);
++    snprintf(s, end-s, "%lldh, ", (pari_llong)(delay / 3600000)); s+=strlen(s);
+     delay %= 3600000;
+   }
+   if (delay >= 60000)
+   {
+-    sprintf(s, "%ldmin, ", delay / 60000); s+=strlen(s);
++    snprintf(s, end-s, "%lldmin, ", (pari_llong)(delay / 60000)); s+=strlen(s);
+     delay %= 60000;
+   }
+   if (delay >= 1000)
+   {
+-    sprintf(s, "%ld,", delay / 1000); s+=strlen(s);
++    snprintf(s, end-s, "%lld,", (pari_llong)(delay / 1000)); s+=strlen(s);
+     delay %= 1000;
+     if (delay < 100)
+     {
+-      sprintf(s, "%s", (delay<10)? "00": "0");
++      snprintf(s, end-s, "%s", (delay<10)? "00": "0");
+       s+=strlen(s);
+     }
+   }
+-  sprintf(s, "%ld ms", delay); s+=strlen(s);
++  snprintf(s, end-s, "%lld ms", (pari_llong)delay); s+=strlen(s);
+   return s;
+ }
+ 
+@@ -783,7 +784,7 @@ gp_format_time(long delay)
+ {
+   char *buf = stack_malloc(64), *s = buf;
+   term_get_color(s, c_TIME);
+-  s = convert_time(s + strlen(s), delay);
++  s = convert_time(s + strlen(s), 64 - strlen(s), delay);
+   term_get_color(s, c_NONE); return buf;
+ }
+ 
+@@ -792,7 +793,7 @@ strtime(long delay)
+ {
+   long n = nchar2nlong(64);
+   GEN x = cgetg(n+1, t_STR);
+-  char *buf = GSTR(x), *t = buf + 64, *s = convert_time(buf, delay);
++  char *buf = GSTR(x), *t = buf + 64, *s = convert_time(buf, 64, delay);
+   s++; while (s < t) *s++ = 0; /* pacify valgrind */
+   return x;
+ }
+@@ -820,7 +821,7 @@ get_home(int *free_it)
+    && (pth = os_getenv("HOMEPATH")))
+   { /* looks like WinNT */
+     char *buf = (char*)pari_malloc(strlen(pth) + strlen(drv) + 1);
+-    sprintf(buf, "%s%s",drv,pth);
++    snprintf(buf, strlen(pth) + strlen(drv) + 1, "%s%s",drv,pth);
+     *free_it = 1; return buf;
+   }
+   pth = pari_get_homedir("");
+@@ -868,7 +869,7 @@ gprc_get(void)
+     {
+       const char *basedir = win32_basedir();
+       char *t = (char *) pari_malloc(strlen(basedir)+strlen(s)+2);
+-      sprintf(t, "%s/%s", basedir, s);
++      snprintf(t, strlen(basedir)+strlen(s)+2, "%s/%s", basedir, s);
+       f = gprc_chk(t); free(t);
+     }
+ #endif
+@@ -1325,7 +1326,7 @@ static void
+ gp_alarm_fun(void) {
+   char buf[64];
+   if (cb_pari_start_output) cb_pari_start_output();
+-  convert_time(buf, timer_get(&ti_alarm));
++  convert_time(buf, sizeof(buf), timer_get(&ti_alarm));
+   pari_err(e_ALARM, buf);
+ }
+ #endif /* SIGALRM */
+@@ -1337,12 +1338,15 @@ gp_sigint_fun(void) {
+   if (win32alrm) { win32alrm = 0; gp_alarm_fun(); return;}
+ #endif
+   if (cb_pari_start_output) cb_pari_start_output();
+-  convert_time(buf, timer_get(GP_DATA->T));
++  convert_time(buf, sizeof(buf), timer_get(GP_DATA->T));
+   if (pari_mt_nbthreads > 1)
+   {
+-    sprintf(buf + strlen(buf), " cpu time, ");
+-    convert_time(buf + strlen(buf), walltimer_get(GP_DATA->Tw));
+-    sprintf(buf + strlen(buf), " real time");
++    size_t n = strlen(buf);
++    snprintf(buf + n, sizeof(buf) - n, " cpu time, ");
++    n = strlen(buf);
++    convert_time(buf + n, sizeof(buf) - n, walltimer_get(GP_DATA->Tw));
++    n = strlen(buf);
++    snprintf(buf + n, sizeof(buf) - n, " real time");
+   }
+   pari_sigint(buf);
+ }
+@@ -1506,21 +1510,21 @@ prettyp_output(long n)
+   if (!(GP_DATA->flags & gpd_QUIET))
+   {
+     if (*c_hist || *c_out)
+-      fprintf(out, "\\LITERALnoLENGTH{%s}\\%%%ld =\\LITERALnoLENGTH{%s} ",
+-                   c_hist, n, c_out);
++      fprintf(out, "\\LITERALnoLENGTH{%s}\\%%%lld =\\LITERALnoLENGTH{%s} ",
++                   c_hist, (pari_llong)n, c_out);
+     else
+-      fprintf(out, "\\%%%ld = ", n);
++      fprintf(out, "\\%%%lld = ", (pari_llong)n);
+   }
+   if (log) switch (pari_logstyle)
+   {
+     case logstyle_plain:
+-      fprintf(log, "%%%ld = ", n);
++      fprintf(log, "%%%lld = ", (pari_llong)n);
+       break;
+     case logstyle_color:
+-      fprintf(log, "%s%%%ld = %s", c_hist, n, c_out);
++      fprintf(log, "%s%%%lld = %s", c_hist, (pari_llong)n, c_out);
+       break;
+     case logstyle_TeX:
+-      fprintf(log, "\\PARIout{%ld}", n);
++      fprintf(log, "\\PARIout{%lld}", (pari_llong)n);
+       break;
+   }
+   set_avma(av); prettyp_GEN(z);
+@@ -1575,7 +1579,7 @@ str_display_hist(pari_str *S, long n)
+     if (!(GP_DATA->flags & gpd_QUIET))
+     {
+       str_puts(S, term_get_color(col, c_HIST));
+-      sprintf(buf, "%%%ld = ", n);
++      snprintf(buf, sizeof(buf), "%%%lld = ", (pari_llong)n);
+       str_puts(S, buf);
+       l = strlen(buf);
+     }
+@@ -1685,7 +1689,8 @@ sd_graphcolormap(const char *v, long flag)
+         if (j>2 || *p != ']')
+         {
+           char buf[100];
+-          sprintf(buf, "incorrect value for graphcolormap[%ld]: ", i);
++          snprintf(buf, sizeof(buf), "incorrect value for graphcolormap[%lld]: ",
++                   (pari_llong)i);
+           pari_err(e_SYNTAX, buf, p, t);
+         }
+         *p = '\0';
+@@ -1845,21 +1850,25 @@ pari_print_version(void)
+   const char *kver = pari_kernel_version();
+   const char *date = paricfg_compiledate, *mt = paricfg_mt_engine;
+   ulong t = pari_mt_nbthreads;
++  size_t n;
+ 
+   pari_center(paricfg_version);
+   buf = stack_malloc(strlen(paricfg_buildinfo) + 2 + strlen(kver));
+-  (void)sprintf(buf, paricfg_buildinfo, kver);
++  (void)snprintf(buf, strlen(paricfg_buildinfo) + 2 + strlen(kver), "%s",
++                 paricfg_buildinfo);
+   pari_center(buf);
+-  buf = stack_malloc(128 + strlen(date) + (ver? strlen(ver): 0));
+-  if (ver) (void)sprintf(buf, "compiled: %s, %s", date, ver);
+-  else     (void)sprintf(buf, "compiled: %s", date);
++  n = 128 + strlen(date) + (ver? strlen(ver): 0);
++  buf = stack_malloc(n);
++  if (ver) (void)snprintf(buf, n, "compiled: %s, %s", date, ver);
++  else     (void)snprintf(buf, n, "compiled: %s", date);
+   pari_center(buf);
+-  if (t > 1) sprintf(buf, "threading engine: %s, nbthreads = %lu",mt,t);
+-  else       sprintf(buf, "threading engine: %s",mt);
++  if (t > 1) snprintf(buf, n, "threading engine: %s, nbthreads = %llu",
++                      mt, (pari_ullong)t);
++  else       snprintf(buf, n, "threading engine: %s",mt);
+   pari_center(buf);
+   ver = what_readline();
+   buf = stack_malloc(strlen(ver) + 64);
+-  (void)sprintf(buf, "(readline %s, extended help%s enabled)", ver,
++  (void)snprintf(buf, strlen(ver) + 64, "(readline %s, extended help%s enabled)", ver,
+                 has_ext_help()? "": " not");
+   pari_center(buf); set_avma(av);
+ }
+--- a/src/language/init.c
++++ b/src/language/init.c
+@@ -1485,7 +1485,8 @@ pari_warn(int numerr, ...)
+       char buf[128];
+       const char * stk = numerr == warnstackthread
+                          || mt_is_thread() ? "thread": "PARI";
+-      sprintf(buf,"Warning: not enough memory, new %s stack %lu", stk, s);
++      snprintf(buf,sizeof(buf),"Warning: not enough memory, new %s stack %llu",
++               stk, (pari_ullong)s);
+       out_puts(pariErr,buf);
+       break;
+     }
+@@ -1658,14 +1659,14 @@ type_dim(GEN x)
+     case t_MAT:
+     {
+       long l = lg(x), r = (l == 1)? 1: lgcols(x);
+-      sprintf(v, "t_MAT (%ld x %ld)", r-1,l-1);
++      snprintf(v, 64, "t_MAT (%lld x %lld)", (pari_llong)(r-1), (pari_llong)(l-1));
+       break;
+     }
+     case t_COL:
+-      sprintf(v, "t_COL (%ld elts)", lg(x)-1);
++      snprintf(v, 64, "t_COL (%lld elts)", (pari_llong)(lg(x)-1));
+       break;
+     case t_VEC:
+-      sprintf(v, "t_VEC (%ld elts)", lg(x)-1);
++      snprintf(v, 64, "t_VEC (%lld elts)", (pari_llong)(lg(x)-1));
+       break;
+     default:
+       v = (char*)type_name(typ(x));
+@@ -1806,16 +1807,16 @@ pari_err2str(GEN e)
+     char *hint = (char *) pari_malloc(512*sizeof(char));
+     char *buf = (char *) pari_malloc(512*sizeof(char));
+     if (s)
+-      sprintf(hint,"you can increase '%s' using default()", var);
++      snprintf(hint,512,"you can increase '%s' using default()", var);
+     else
+     {
+       s = (numerr != e_STACK || !GP_DATA->threadsize)? pari_mainstack->rsize
+                                                      : GP_DATA->threadsize;
+-      sprintf(hint,"set '%s' to a nonzero value in your GPRC", var);
++      snprintf(hint,512,"set '%s' to a nonzero value in your GPRC", var);
+     }
+-    sprintf(buf, "the %s stack overflows !\n"
+-                 "  current stack size: %lu (%.3f Mbytes)\n  [hint] %s\n",
+-                 what, (ulong)s, (double)s/1048576., hint);
++    snprintf(buf, 512, "the %s stack overflows !\n"
++                 "  current stack size: %llu (%.3f Mbytes)\n  [hint] %s\n",
++                 what, (pari_ullong)s, (double)s/1048576., hint);
+     return buf;
+   }
+   case e_SYNTAX:
+--- a/src/systems/mingw/mingw.c
++++ b/src/systems/mingw/mingw.c
+@@ -41,7 +41,7 @@ win32_datadir(void)
+ {
+   char datadir[1029];
+   const char * basedir = win32_basedir();
+-  sprintf(datadir, "%sdata", basedir);
++  snprintf(datadir, sizeof(datadir), "%sdata", basedir);
+   return strdup(datadir);
+ }
+ 

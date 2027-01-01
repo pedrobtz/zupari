@@ -1,0 +1,298 @@
+Never touch the process's stdin, stdout and stderr.
+
+They belong to R: text written to them bypasses R's console, and reading
+stdin would take the input of the R session. pari_infile, pari_outfile and
+pari_errfile start as NULL; the host sets them, or its own PariOUT. With no
+input, input() and a prompt raise an error instead of waiting.
+
+Test: tools/ci/check-symbols.sh (no stdout, stderr or puts in the objects);
+selftest "streams" and "input".
+
+--- a/src/language/es.c
++++ b/src/language/es.c
+@@ -613,20 +613,32 @@ static void
+ _flush_log(void)
+ { if (pari_logfile != NULL) (void)fflush(pari_logfile); }
+ 
++/* pari_outfile and pari_errfile are NULL until the host sets them: a library
++ * does not own the process's standard streams. */
+ static void
+-normalOutC(char c) { putc(c, pari_outfile); _putc_log(c); }
++normalOutC(char c)
++{ if (pari_outfile) putc(c, pari_outfile);
++  _putc_log(c); }
+ static void
+-normalOutS(const char *s) { _fputs(s, pari_outfile); _puts_log(s); }
++normalOutS(const char *s)
++{ if (pari_outfile) _fputs(s, pari_outfile);
++  _puts_log(s); }
+ static void
+-normalOutF(void) { fflush(pari_outfile); _flush_log(); }
++normalOutF(void) { if (pari_outfile) fflush(pari_outfile);
++  _flush_log(); }
+ static PariOUT defaultOut = {normalOutC, normalOutS, normalOutF};
+ 
+ static void
+-normalErrC(char c) { putc(c, pari_errfile); _putc_log(c); }
++normalErrC(char c)
++{ if (pari_errfile) putc(c, pari_errfile);
++  _putc_log(c); }
+ static void
+-normalErrS(const char *s) { _fputs(s, pari_errfile); _puts_log(s); }
++normalErrS(const char *s)
++{ if (pari_errfile) _fputs(s, pari_errfile);
++  _puts_log(s); }
+ static void
+-normalErrF(void) { fflush(pari_errfile); _flush_log(); }
++normalErrF(void) { if (pari_errfile) fflush(pari_errfile);
++  _flush_log(); }
+ static PariOUT defaultErr = {normalErrC, normalErrS, normalErrF};
+ 
+ /**                         GENERIC PRINTING                       **/
+@@ -639,9 +651,9 @@ resetout(int initerr)
+ void
+ initout(int initerr)
+ {
+-  pari_infile = stdin;
+-  pari_outfile = stdout;
+-  pari_errfile = stderr;
++  pari_infile = NULL;
++  pari_outfile = NULL;
++  pari_errfile = NULL;
+   resetout(initerr);
+ }
+ 
+@@ -3385,7 +3397,7 @@ pari_kill_file(pariFILE *f)
+ {
+   if ((f->type & mf_PIPE) == 0)
+   {
+-    if (f->file != stdin && fclose(f->file))
++    if (f->file && fclose(f->file))
+       pari_warn(warnfile, "close", f->name);
+   }
+ #ifdef HAVE_PIPES
+@@ -3393,7 +3405,7 @@ pari_kill_file(pariFILE *f)
+   {
+     if (f->type & mf_FALSE)
+     {
+-      if (f->file != stdin && fclose(f->file))
++      if (f->file && fclose(f->file))
+         pari_warn(warnfile, "close", f->name);
+       if (unlink(f->name)) pari_warn(warnfile, "delete", f->name);
+     }
+@@ -3491,7 +3503,7 @@ popinfile(void)
+   pari_fclose(last_tmp_file);
+   for (f = last_tmp_file; f; f = f->prev)
+     if (f->type & mf_IN) { pari_infile = f->file; return 0; }
+-  pari_infile = stdin; return 0;
++  pari_infile = NULL; return 0;
+ }
+ 
+ /* delete all "temp" files open since last reference point F */
+@@ -3518,7 +3530,7 @@ tmp_restore(pariFILE *F)
+     }
+   }
+   if (!f) {
+-    pari_infile = stdin;
++    pari_infile = NULL;
+     if (DEBUGLEVEL>1 && (!first || DEBUGLEVEL > 9))
+     {
+       first = 0;
+@@ -3568,7 +3580,7 @@ void
+ killallfiles(void)
+ {
+   kill_file_stack(&last_tmp_file);
+-  pari_infile = stdin;
++  pari_infile = NULL;
+ }
+ 
+ void
+@@ -3608,7 +3620,7 @@ void
+ pari_close_files(void)
+ {
+   if (pari_logfile) { fclose(pari_logfile); pari_logfile = NULL; }
+-  pari_infile = stdin;
++  pari_infile = NULL;
+ }
+ 
+ static int
+@@ -3778,7 +3790,7 @@ pari_stdin_isatty(void)
+ #ifdef __EMSCRIPTEN__
+   return pari_emscripten_isatty();
+ #elif defined(HAS_ISATTY)
+-  return isatty( fileno(stdin) );
++  return 0;
+ #else
+   return 1;
+ #endif
+@@ -4067,12 +4079,18 @@ switchout_get_FILE(const char *name)
+ void
+ switchout(const char *name)
+ {
++  static FILE *host = NULL; /* where output goes when not diverted */
++  static int diverted = 0;
+   if (name)
+-    pari_outfile = switchout_get_FILE(name);
+-  else if (pari_outfile != stdout)
++  {
++    FILE *f = switchout_get_FILE(name);
++    if (!diverted) { host = pari_outfile; diverted = 1; }
++    pari_outfile = f;
++  }
++  else if (diverted)
+   {
+     fclose(pari_outfile);
+-    pari_outfile = stdout;
++    pari_outfile = host; diverted = 0;
+   }
+ }
+ 
+--- a/src/language/gplib.c
++++ b/src/language/gplib.c
+@@ -111,15 +111,7 @@ gp_handle_exception(long numerr)
+ void
+ pari_hit_return(void)
+ {
+-  int c;
+-  if (GP_DATA->flags & (gpd_EMACS|gpd_TEXMACS)) return;
+-  BLOCK_EH_START
+-  pari_puts("/*-- (type RETURN to continue) --*/");
+-  pari_flush();
+-  /* if called from a readline callback, may be in a funny TTY mode */
+-  do c = fgetc(stdin); while (c >= 0 && c != '\n' && c != '\r');
+-  pari_putc('\n');
+-  BLOCK_EH_END
++  /* no terminal to wait for */
+ }
+ 
+ static int
+@@ -1232,9 +1224,12 @@ gp_echo_and_log(const char *prompt, const char *s)
+   {
+     if (!GP_DATA->echo) return;
+     /* not pari_puts(): would duplicate in logfile */
+-    fputs(prompt, pari_outfile);
+-    fputs(s,      pari_outfile);
+-    fputc('\n',   pari_outfile);
++    if (pari_outfile)
++    {
++      fputs(prompt, pari_outfile);
++      fputs(s,      pari_outfile);
++      fputc('\n',   pari_outfile);
++    }
+     pari_set_last_newline(1);
+   }
+   update_logfile(prompt, s);
+@@ -1248,8 +1243,10 @@ get_line_from_file(const char *prompt, filtre_t *F, FILE *file)
+   char *s;
+   input_method IM;
+ 
++  if (!file && !cb_pari_fgets_interactive)
++    pari_err(e_MISC, "no input: there is no terminal to read from");
+   IM.file = (void*)file;
+-  if (file==stdin && cb_pari_fgets_interactive)
++  if (!file)
+     IM.myfgets = (fgets_t)cb_pari_fgets_interactive;
+   else
+     IM.myfgets = (fgets_t)&fgets;
+@@ -1257,7 +1254,7 @@ get_line_from_file(const char *prompt, filtre_t *F, FILE *file)
+   IM.free = 0;
+   if (! input_loop(F,&IM))
+   {
+-    if (file==stdin && cb_pari_start_output) cb_pari_start_output();
++    if (!file && cb_pari_start_output) cb_pari_start_output();
+     return 0;
+   }
+   s = F->buf->buf;
+--- a/src/language/init.c
++++ b/src/language/init.c
+@@ -725,7 +725,7 @@ pari_sighandler(int sig)
+       if (f && pari_outfile == f->file)
+       {
+         GP_DATA->pp->file = NULL; /* to avoid oo recursion on error */
+-        pari_outfile = stdout; pari_fclose(f);
++        pari_outfile = NULL; pari_fclose(f);
+         pari_err(e_MISC, "Broken Pipe, resetting file stack...");
+       }
+       return; /* LCOV_EXCL_LINE */
+--- a/src/systems/mingw/mingw.c
++++ b/src/systems/mingw/mingw.c
+@@ -45,77 +45,9 @@ win32_datadir(void)
+   return strdup(datadir);
+ }
+ 
+-static WORD
+-win32_console_color(unsigned long c)
+-{
+-  int shift, intense = 0;
+-  if( c >= 30 && c <= 37 ) { shift = 0; c -= 30; } else
+-  if( c >= 40 && c <= 47 ) { shift = 4; c -= 40; } else
+-  if( c >= 90 && c <= 97 ) { shift = 0; intense = 8; c -= 90; } else
+-  if(c >= 100 && c <= 107) { shift = 4; intense = 8; c -= 100; } else
+-  return 0;
+-
+-  WORD w = 0;
+-  switch(c) {
+-  case 0: w = 0; break; /* black      */
+-  case 1: w = 4; break; /* red        */
+-  case 2: w = 2; break; /* green      */
+-  case 3: w = 6; break; /* yellow RG  */
+-  case 4: w = 1; break; /* blue       */
+-  case 5: w = 5; break; /* magenta RB */
+-  case 6: w = 3; break; /* cyan GB    */
+-  case 7: w = 7; break; /* white RGB  */
+-  }
+-  return (w|intense) << shift;
+-}
+-
++/* f is never a console: PARI's standard streams are the host's */
+ void
+-win32_ansi_fputs(const char* s, void* f)
+-{
+-  WORD color;
+-  unsigned long c[3];
+-  long nbarg;
+-  if( !(f == stdout || f == stderr) ) {
+-    fputs(s,f);
+-    return;
+-  }
+-
+-  while(1) {
+-    char *p;
+-    p = strstr(s, "\x1b[");
+-    if( p > s )
+-      fwrite(s,p-s,1,f);
+-
+-    if( p )
+-      p += 2;
+-    else {
+-      fputs(s,f);
+-      return;
+-    }
+-    nbarg = 0;
+-    c[nbarg++] = strtoul(p,&p,10);
+-    if( *p == ';' ) c[nbarg++] = strtoul(p+1,&p,10);
+-    if( *p == ';' ) c[nbarg++] = strtoul(p+1,&p,10);
+-    if( *p++ == 'm' ) {
+-      switch(nbarg)
+-      {
+-      case 1:
+-        color = 7;
+-        break;
+-      case 2:
+-        color = win32_console_color(c[1]);
+-        if (c[0]&4) color |= 0x8000;
+-        break;
+-      case 3:
+-        color = win32_console_color(c[1]) | win32_console_color(c[2]);
+-        if (c[0]&4) color |= 0x8000;
+-      }
+-      fflush(f);
+-      SetConsoleTextAttribute(GetStdHandle(STD_OUTPUT_HANDLE),color);
+-    }
+-    s = p;
+-  }
+-}
++win32_ansi_fputs(const char* s, void* f) { fputs(s,f); }
+ 
+ int
+ win32_terminal_width(void)

@@ -1,0 +1,10 @@
+# Written by tools/vendor/import.sh from tools/vendor/Makevars.in.
+# configure turns this file into Makevars.
+
+PKG_CPPFLAGS = -Ivendor/pari/generated -Ivendor/pari/src/headers
+PKG_CFLAGS = @ZUPARI_CFLAGS@ $(C_VISIBILITY)
+
+OBJECTS = init.o version.o bridge.o $(PARI_OBJECTS)
+
+PARI_OBJECTS = \
+@PARI_OBJECTS@

@@ -1,0 +1,47 @@
+Never end the process.
+
+The default recovery from an error called exit(1), and the fifth unanswered
+Ctrl-C on Windows called _exit(3). Both would end the R session. The host sets
+cb_pari_err_recover instead (src/bridge.c).
+
+Test: tools/ci/check-symbols.sh (no exit, _exit or abort in the objects).
+
+--- a/src/language/init.c
++++ b/src/language/init.c
+@@ -648,7 +648,7 @@ static void
+ pari_handle_SIGINT(void)
+ {
+ #ifdef _WIN32
+-  if (++win32ctrlc >= 5) _exit(3);
++  ++win32ctrlc;
+ #else
+   cb_pari_sigint();
+ #endif
+@@ -1227,16 +1227,6 @@ pari_thread_start(struct pari_thread *t)
+ /*                       LIBPARI INIT / CLOSE                        */
+ /*********************************************************************/
+ 
+-static void
+-pari_exit(void)
+-{
+-  err_printf("  ***   Error in the PARI system. End of program.\n");
+-  exit(1);
+-}
+-
+-static void
+-dflt_err_recover(long errnum) { (void) errnum; pari_exit(); }
+-
+ static void
+ dflt_pari_quit(long err) { (void)err; /*do nothing*/; }
+ 
+@@ -1260,7 +1250,9 @@ pari_init_opts(size_t parisize, ulong maxprime, ulong init_opts)
+   cb_pari_start_output = NULL;
+   cb_pari_sigint = dflt_sigint_fun;
+   cb_pari_long_help = NULL;
+-  if (init_opts&INIT_JMPm) cb_pari_err_recover = dflt_err_recover;
++  /* INIT_JMPm is ignored. Upstream's default recovery ends the process; here
++   * the host sets cb_pari_err_recover, before this call, to a function that
++   * does not return. */
+ 
+   pari_stackcheck_init(&u);
+   pari_init_homedir();
