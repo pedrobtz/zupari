@@ -1,4 +1,434 @@
-# zupari roadmap
+# zupari: roadmap
 
-The stages to v0.1.0, each with its exit criteria. Each stage is tracked
-as a sub-issue of the repository's v0.1.0 issue.
+Status: approved 2027-01-01. Implements [design.md](design.md).
+Target: v0.1.0, the first CRAN release.
+Tracking: [v0.1.0 (#1)](https://github.com/pedrobtz/zupari/issues/1),
+with one sub-issue per stage.
+
+## Stages
+
+<!-- markdownlint-disable MD013 -->
+| Stage | Title | CI | Issue | Pull request | Done |
+| --- | --- | --- | --- | --- | --- |
+| 0 | [Package identity](#stage-0--package-identity) | quick | [#2](https://github.com/pedrobtz/zupari/issues/2) | | |
+| 1 | [Vendor PARI](#stage-1--vendor-pari) | full | [#3](https://github.com/pedrobtz/zupari/issues/3) | | |
+| 2 | [Handles and errors](#stage-2--handles-and-errors) | quick | [#4](https://github.com/pedrobtz/zupari/issues/4) | | |
+| 3 | [Conversion](#stage-3--conversion) | quick | [#5](https://github.com/pedrobtz/zupari/issues/5) | | |
+| 4 | [Calling any function](#stage-4--calling-any-function) | quick | [#6](https://github.com/pedrobtz/zupari/issues/6) | | |
+| 5 | [Interrupts, forks and saving](#stage-5--interrupts-forks-and-saving) | full | [#7](https://github.com/pedrobtz/zupari/issues/7) | | |
+| 6 | [Assurance](#stage-6--assurance) | quick | [#8](https://github.com/pedrobtz/zupari/issues/8) | | |
+| 7 | [Full CI](#stage-7--full-ci) | full | [#9](https://github.com/pedrobtz/zupari/issues/9) | | |
+| 8 | [v0.1.0 readiness](#stage-8--v010-readiness) | quick | [#10](https://github.com/pedrobtz/zupari/issues/10) | | |
+| 9 | [Review](#stage-9--review) | full | [#11](https://github.com/pedrobtz/zupari/issues/11) | | |
+<!-- markdownlint-enable MD013 -->
+
+## CI plan
+
+One small check while a pull request is open, and the full set once, when it
+is finished (maintainer, 2027-01-01).
+
+1. **Test locally, then push.** The suite and `devtools::check()` pass on the
+   developer's machine before the pull request is opened. CI confirms; it is
+   not the place to find out.
+2. **Every push runs one job:** R CMD check on Ubuntu R-release. The
+   repository variable `R_ACTIONS_PR_CI` is `lean`, and a newer push cancels
+   the older run.
+3. **A `full` stage takes the `full-ci` label once,** after its last push, and
+   merges with no push in between. Never add the label at creation: that
+   starts every workflow twice.
+4. **The heavy workflows never start on a push.** `native-checks`, `vendor`
+   and `platforms` listen only for `full-ci` being added
+   (`types: [labeled]`), a weekly schedule and a dispatch. `gctorture`,
+   `fuzz`, `alloc-failure` and `mutation` have no `pull_request` trigger.
+5. **A merge starts no check.** Branches are up to date and squashed, so main
+   is the tree the pull request checked.
+
+The full set is planned four times: Stage 1, Stage 5, Stage 7, and once on the
+release commit in Stage 9. A failed full run is fixed with everything it
+found in one push, then the label is removed and added again.
+
+This departs from the shared CI rules in two ways. Stages 2 to 4 change C and
+merge on the quick check, so each runs its tests under `gctorture(TRUE)` and
+an address-sanitizer build locally; Stages 5 and 7 are the authority.
+Any stage that patches PARI also runs the replay locally. Stages 7
+and 8 skip the second full run on their merge commits, because Stage 9 runs
+it on the commit that is released.
+
+## Stage 0 — Package identity
+
+**Issue.** [#2](https://github.com/pedrobtz/zupari/issues/2), sub-issue of
+[v0.1.0](https://github.com/pedrobtz/zupari/issues/1).
+
+**CI.** `quick`.
+
+**Goal.** The package says what it is, under the right licence, with the CI
+plan above in place.
+
+**Work.**
+
+- `DESCRIPTION`: real Title, Description and `Authors@R`, with the PARI group
+  as `cph`; `License: GPL (>= 2)`; remove the MIT `LICENSE` files.
+- README text in place of the scaffold's.
+- `R_ACTIONS_PR_CI` set to `lean`. `pkgdown.yaml` replaced by the r-actions
+  caller, which does not run on pull requests.
+- `.agents/assurance.md` with the kinds `compiled`, `untrusted-input`, `spec`
+  and `lifecycle`, and the `assurance.yml` caller with `ungated-jobs: fail`.
+- The suite runs shuffled and prints its seed.
+
+**Tests.**
+
+- No behaviour is added. The scaffold's placeholder test is removed when
+  Stage 1 brings a real one.
+
+**Exit criteria.**
+
+- A push to the pull request starts one R CMD check job and no other check
+  beyond its gates, in under five minutes.
+- `R CMD check` is clean on it, and `DESCRIPTION` has no placeholder.
+
+**Design.** [§8](design.md#8-licence), [§11](design.md#11-decisions).
+
+## Stage 1 — Vendor PARI
+
+**Issue.** [#3](https://github.com/pedrobtz/zupari/issues/3), sub-issue of
+[v0.1.0](https://github.com/pedrobtz/zupari/issues/1).
+
+**CI.** `full — first compiled code and a vendored library on three platforms;
+every later stage builds on it`.
+
+**Goal.** PARI 2.19.1 compiles inside the package on Linux, macOS and Windows
+with a C compiler and nothing else, and gives PARI's own answers.
+
+**Work.**
+
+- The import script in `tools/`: pinned tarball and checksum, the subset the
+  design lists, generated files committed, every patch recorded.
+- `configure` and `configure.win` for what differs by platform.
+- An audit of PARI's source for what is unsafe inside R: memory, jumps,
+  exits, signal handlers, shell, file and environment access, and output. Each
+  finding is patched here or assigned to the stage that tests it.
+- The patches, one file each in `tools/patches/`, as the design's patch rule
+  says. No linked `stdout`, `stderr`, `printf`, `abort` or `exit`, checked
+  with `nm -u`.
+- The replay driver: a C program without R that sends each file of
+  `src/test/in` through `gp_embedded()` and compares with `src/test/32`. The
+  corpus is kept out of the tarball by `.Rbuildignore`.
+- The `vendor`, `platforms` and `native-checks` callers. `platforms` runs the
+  replay, one job per OS; `rchk` excludes the vendored objects.
+- One R-visible call that returns PARI's version.
+
+**Tests.**
+
+- The import: re-running the script on the pinned tarball reproduces the
+  committed tree, by `vendor.yml`.
+- PARI's results: upstream's expected output, file by file, in the replay
+  driver on all three platforms. Skipped files are listed with a reason
+  (graphics, threads, `install()`, optional data packages).
+- Each patch: a test that fails without it, in the driver or the R suite, and
+  the replay unchanged with it.
+- The version call: the version in the pinned manifest, in
+  `tests/testthat/test-version.R`.
+
+**Exit criteria.**
+
+- The full set is green, the replay included.
+- A build with no Perl on the `PATH` succeeds.
+- The source tarball is under 5 MB, and the quick check under five minutes
+  with `MAKEFLAGS=-j4`.
+- Every audit finding has a patch, or a named later stage that tests it.
+- The address and undefined-behaviour sanitizers are clean over the replay.
+
+**Design.** [§6](design.md#6-vendoring-and-build),
+[§9](design.md#9-testing-and-validation).
+
+## Stage 2 — Handles and errors
+
+**Issue.** [#4](https://github.com/pedrobtz/zupari/issues/4), sub-issue of
+[v0.1.0](https://github.com/pedrobtz/zupari/issues/1).
+
+**CI.** `quick`.
+
+**Goal.** `pari()` evaluates an expression and returns a handle that prints,
+and nothing PARI does wrong can take R down.
+
+**Work.**
+
+- PARI starts on first use. `pari()`, `print()` and `as.character()` on
+  `zupari_gen`; finalizers.
+- The catch block around every entry, `zupari_error` and its subclasses, and
+  the stack reset on every exit.
+- `pari_options()`: stack, stack limit and precision.
+- PARI's output collected and sent to R after each call; shell, file and
+  environment access blocked.
+- The `alloc-failure` and `fuzz` callers, with a harness for GP source text.
+
+**Tests.**
+
+- `pari()` and printing: expected values from PARI's corpus, in
+  `test-pari.R`.
+- Errors: the PARI error name for each class, and a correct result from the
+  next call, in `test-errors.R`.
+- `stack_max`: a computation that needs just under, exactly and just over the
+  limit, in bytes, in `test-stack.R`.
+- `install()`, `extern()`, `system()` and turning `secure` off: a marker file
+  that must not appear, one case each, in `test-secure.R`.
+- Reading files and environment variables (`readstr()`, `read()`, `getenv()`):
+  a known file and variable whose contents must not come back, in
+  `test-secure.R`. `secure` alone does not block these (probe, 2027-01-01).
+- Output: captured by `capture.output()` and absent from the process's own
+  `stdout`, in `test-output.R`.
+- Handles: use after the stack is reset, and after `gc()` with other handles
+  freed in any order, compared with text taken beforehand, in
+  `test-handles.R`.
+- GP source text: parse, print and parse again gives an equal value, in the
+  fuzz harness.
+
+**Exit criteria.**
+
+- Every test above exists and was seen to fail.
+- The suite passes locally under `gctorture(TRUE)` and the address sanitizer.
+- Rows for the handle, the stack limit and GP text are in
+  `.agents/assurance.md`.
+
+**Design.** [§4](design.md#4-public-r-api-proposed),
+[§5](design.md#5-embedding-pari-in-r).
+
+## Stage 3 — Conversion
+
+**Issue.** [#5](https://github.com/pedrobtz/zupari/issues/5), sub-issue of
+[v0.1.0](https://github.com/pedrobtz/zupari/issues/1).
+
+**CI.** `quick`.
+
+**Goal.** Values cross between R and PARI exactly, or raise a classed error.
+
+**Work.**
+
+- R to PARI: integers, whole doubles, vectors and matrices; `pari_real()` for
+  fractions.
+- PARI to R: `as.integer()`, `as.double()`, `as.list()`, and `zuint` types
+  when installed.
+- Arithmetic operators on handles.
+
+**Tests.**
+
+- Round trips for every type in scope: the original R value, in
+  `test-convert.R`.
+- Limits: the integer range, `2^53` and the double range, each at one below,
+  the limit and one above, in `test-exact.R`.
+- Refusals: `NA`, `NaN`, infinities and fractions raise their class, in
+  `test-exact.R`.
+- Big integers: `gmp` in CI only, in `test-gmp.R`.
+- Operators: the same expression given as GP text, in `test-ops.R`.
+
+**Exit criteria.**
+
+- Every test above exists and was seen to fail.
+- No conversion path returns a rounded value without an error.
+
+**Design.** [§4](design.md#4-public-r-api-proposed),
+[§3](design.md#3-position-in-the-zu-family).
+
+## Stage 4 — Calling any function
+
+**Issue.** [#6](https://github.com/pedrobtz/zupari/issues/6), sub-issue of
+[v0.1.0](https://github.com/pedrobtz/zupari/issues/1).
+
+**CI.** `quick`.
+
+**Goal.** Every GP function can be called by name from R.
+
+**Work.**
+
+- `pari_call()`, driven by the generated function table.
+- `pari_get()` for member functions.
+- The Get started article evaluated, with its output checked.
+
+**Tests.**
+
+- `pari_call()`: the same call written as GP text, for one function of each
+  argument signature in the table, in `test-call.R`.
+- Refusals: an unknown name, a wrong number of arguments and a blocked
+  function raise their class, in `test-call.R`.
+- Number fields and curves: LMFDB entries for a fixed list of labels, in
+  `test-lmfdb.R`.
+- Sequences: OEIS b-files for a fixed list of A-numbers, in `test-oeis.R`.
+
+**Exit criteria.**
+
+- Every signature in the table is either called by a test or listed as
+  unsupported, with a reason.
+- The Get started article builds with `eval = TRUE`.
+
+**Design.** [§4](design.md#4-public-r-api-proposed),
+[§9](design.md#9-testing-and-validation).
+
+## Stage 5 — Interrupts, forks and saving
+
+**Issue.** [#7](https://github.com/pedrobtz/zupari/issues/7), sub-issue of
+[v0.1.0](https://github.com/pedrobtz/zupari/issues/1).
+
+**CI.** `full — signal handling with a separate Windows path, and changes to
+finalizers`.
+
+**Goal.** A handle and a running computation survive what an R session does to
+them.
+
+**Work.**
+
+- Interrupts on Unix and on Windows, as the design decides, with the patches
+  for loops that never check for one.
+- A classed error for a handle loaded by `readRDS()` or from a workspace.
+- Handles after `fork()`, and after the package is unloaded.
+
+**Tests.**
+
+- Interrupt: a child R process running a long `factor()` is interrupted. The
+  time to the R condition is under a second, and the next call gives a known
+  factorisation, in `test-interrupt.R` on all three platforms, five times in
+  one process.
+- Interrupt inside GP's `iferr()`: it still reaches R, in `test-interrupt.R`.
+- Loops that do not poll by themselves, such as an empty `for()` and a huge
+  division: the same one-second limit, in `test-interrupt.R`.
+- R's own handler is back after success, an error and an interrupt, in
+  `test-interrupt.R`.
+- Saving: a handle loaded in a new process raises its class for every
+  operation, and the process survives, in `test-serialize.R`.
+- Fork: a child's converted result equals the parent's, in `test-fork.R`.
+- Unload: each operation on a live handle raises its class, in
+  `test-unload.R`.
+
+**Exit criteria.**
+
+- The full set is green, with the interrupt test run and not skipped on
+  Windows.
+- The handle's row in `.agents/assurance.md` has its sequence, fork, unwind
+  and owner cells filled.
+
+**Design.** [§5](design.md#5-embedding-pari-in-r).
+
+## Stage 6 — Assurance
+
+**Issue.** [#8](https://github.com/pedrobtz/zupari/issues/8), sub-issue of
+[v0.1.0](https://github.com/pedrobtz/zupari/issues/1).
+
+**CI.** `quick`. The scheduled workflows are dispatched once on main before it
+starts.
+
+**Goal.** Every check the package's kinds require is wired, and its results
+have been read.
+
+**Work.**
+
+- The `mutation` caller, and a `reach-floor` for `fuzz`.
+- Every row of `.agents/assurance.md` filled.
+- Mutation survivors, fuzz reach and native coverage gaps read; missing
+  oracles filed as issues. Only the package's own C counts, not PARI's.
+
+**Tests.**
+
+- One for each missing oracle found, in the file of the behaviour it belongs
+  to.
+
+**Exit criteria.**
+
+- `assurance.yml` is green, and every remaining gap is closed or listed under
+  "After 0.1.0" with a reason.
+
+**Design.** [§9](design.md#9-testing-and-validation).
+
+## Stage 7 — Full CI
+
+**Issue.** [#9](https://github.com/pedrobtz/zupari/issues/9), sub-issue of
+[v0.1.0](https://github.com/pedrobtz/zupari/issues/1).
+
+**CI.** `full — every check, before the release candidate`.
+
+**Goal.** Everything the quick check could not see is found and fixed.
+
+**Work.**
+
+- Before the pull request: dispatch the full set and step-100 `gctorture` on
+  main once, and collect every finding.
+- One pull request fixes them together.
+
+**Tests.**
+
+- One for each defect found, seen to fail before its fix.
+
+**Exit criteria.**
+
+- On the pull request's last commit, one `full-ci` run and one dispatched
+  step-100 `gctorture` run are green.
+
+**Design.** [§12](design.md#12-acceptance-criteria-for-010).
+
+## Stage 8 — v0.1.0 readiness
+
+**Issue.** [#10](https://github.com/pedrobtz/zupari/issues/10), sub-issue of
+[v0.1.0](https://github.com/pedrobtz/zupari/issues/1).
+
+**CI.** `quick`. It changes no code; Stage 9 runs the full set on the release
+commit.
+
+**Goal.** The package could be submitted as it stands.
+
+**Work.**
+
+- `Version: 0.1.0`, its `NEWS.md` heading, and `cran-comments.md` listing the
+  r-actions legs as test environments.
+- `urlchecker::url_check()` and `spelling::spell_check_package()` clean.
+
+**Tests.**
+
+- No behaviour is added.
+
+**Exit criteria.**
+
+- `devtools::check()` shows no error, warning or note beyond "New submission"
+  and, if CRAN's check raises it, the installed size.
+- Every acceptance criterion in the design is met or has a dated deviation.
+
+**Design.** [§12](design.md#12-acceptance-criteria-for-010).
+
+## Stage 9 — Review
+
+**Issue.** [#11](https://github.com/pedrobtz/zupari/issues/11), sub-issue of
+[v0.1.0](https://github.com/pedrobtz/zupari/issues/1).
+
+**CI.** `full — one dispatched run on main, whose head is the release commit`.
+
+**Goal.** The release candidate has been reviewed twice and its findings
+fixed.
+
+**Work.**
+
+- `pkg-critical-review`, with its blocking and required findings fixed
+  together in one pull request, on the quick check.
+- `pkg-cran-review` on the fixed code.
+- Then the full set and step-100 `gctorture`, dispatched once on main.
+
+**Tests.**
+
+- One for each finding that is a defect.
+
+**Exit criteria.**
+
+- Every blocking and required review issue is closed, and the
+  `pkg-cran-review` table has no FAIL or WARN.
+- The dispatched full run is green on main's head.
+
+**Design.** [§12](design.md#12-acceptance-criteria-for-010).
+
+## After 0.1.0
+
+- [§2](design.md#2-scope): the typed wrappers planned for 0.2.0, which wait
+  for evidence of which functions are used.
+- [§13](design.md#13-open-questions), Q6: the optional data packages, which
+  are large.
+- [§5](design.md#5-embedding-pari-in-r): a saved format for handles, which
+  needs its own encoder and decoder.
+
+## Blocking open questions
+
+None.
