@@ -300,8 +300,9 @@ derived work, so `zupari` is `GPL (>= 2)`. Consequences:
 Replaying PARI's test suite is the main defence against a bad import: it
 is what upstream runs, so a wrong generated header shows up there.
 
-Kinds for `.agents/assurance.md`: `vendored`, `lifecycle`,
-`untrusted-input` (GP source text is input) and `numeric`.
+Kinds for `.agents/assurance.md`: `compiled`, `untrusted-input` (GP source
+text is input), `spec` and `lifecycle`. Corrected 2027-01-01 to the names the
+shared standard knows.
 
 ## 10. Roadmap
 
