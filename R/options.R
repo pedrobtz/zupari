@@ -69,10 +69,13 @@ max_precision <- 1e9
 
 parse_size <- function(x, name, call) {
   size <- NA_real_
-  if (is.character(x) && length(x) == 1L && grepl("^[0-9]{1,15}[kKmMgGtT]?$", x)) {
+  if (
+    is.character(x) && length(x) == 1L && grepl("^[0-9]{1,15}[kKmMgGtT]?$", x)
+  ) {
     unit <- sub("^[0-9]+", "", x)
     size <- as.numeric(sub("[^0-9]$", "", x)) *
-      1000^match(toupper(unit), c("", "K", "M", "G", "T"), nomatch = 1L) / 1000
+      1000^match(toupper(unit), c("", "K", "M", "G", "T"), nomatch = 1L) /
+      1000
   } else if (is.numeric(x) && length(x) == 1L) {
     size <- as.numeric(x)
   }
@@ -80,7 +83,9 @@ parse_size <- function(x, name, call) {
     stop_zupari(
       "argument",
       paste0(
-        "`", name, "` must be a whole number of bytes, at least 10000, ",
+        "`",
+        name,
+        "` must be a whole number of bytes, at least 10000, ",
         "or text such as \"64M\""
       ),
       call

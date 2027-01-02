@@ -5,11 +5,17 @@
 test_that("values print as PARI's own test suite expects", {
   cases <- list(
     c("bit", "hammingweight(x^100 + 2*x + 1)", "3"),
-    c("bit", "N = 2^128+2^64+1;\n[bittest(N, i) | i<-[60..70]]",
-      "[0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0]"),
+    c(
+      "bit",
+      "N = 2^128+2^64+1;\n[bittest(N, i) | i<-[60..70]]",
+      "[0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0]"
+    ),
     c("chinese", "chinese(Mod(x,x^2+1),Mod(x,x^2-1))", "Mod(x, x^4 - 1)"),
-    c("chinese", "chinese(Mod(1,2)*x+Mod(1,2), Mod(2,3)*x^2+Mod(1,3)*x+Mod(1,3))",
-      "Mod(2, 6)*x^2 + Mod(1, 6)*x + Mod(1, 6)"),
+    c(
+      "chinese",
+      "chinese(Mod(1,2)*x+Mod(1,2), Mod(2,3)*x^2+Mod(1,3)*x+Mod(1,3))",
+      "Mod(2, 6)*x^2 + Mod(1, 6)*x + Mod(1, 6)"
+    ),
     c("contfrac", "contfrac(quadgen(4*114))", "[[10], [1, 2, 10, 2, 1, 20]]"),
     c("isprime", "isprime(5368962301599408606279497323618896374219)", "1"),
     c("round", "ceil(matid(2)/3)", "[1, 0; 0, 1]")
@@ -47,7 +53,10 @@ test_that("text in any encoding reaches PARI as UTF-8", {
   want <- "Vecsmall([99, 97, 102, 195, 169])"
   expect_identical(gp(paste0("Vecsmall(\"", word, "\")")), want)
   expect_identical(gp(latin1(paste0("Vecsmall(\"", word, "\")"))), want)
-  expect_identical(gp(latin1(paste0("\"", word, "\""))), paste0("\"", word, "\""))
+  expect_identical(
+    gp(latin1(paste0("\"", word, "\""))),
+    paste0("\"", word, "\"")
+  )
 })
 
 test_that("a GP string that is not text is given back byte by byte", {
@@ -57,8 +66,18 @@ test_that("a GP string that is not text is given back byte by byte", {
 })
 
 test_that("pari() takes one string and nothing else", {
-  bad <- list(NA_character_, character(), c("1", "2"), 1, NULL, quote(x),
-              factor("1"), list("1"), TRUE, NA)
+  bad <- list(
+    NA_character_,
+    character(),
+    c("1", "2"),
+    1,
+    NULL,
+    quote(x),
+    factor("1"),
+    list("1"),
+    TRUE,
+    NA
+  )
   for (x in bad) {
     expect_error(pari(x), class = "zupari_argument_error")
   }

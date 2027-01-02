@@ -126,11 +126,13 @@ test_that("pari_polroots()", {
   root <- as.list(pari_polroots("x^3 - 2"))
   expect_length(root, 3)
   expect_true(
-    pari_call("abs", root[[1]] - "1.25992104989487316476721060727822835") < "10^-34"
+    pari_call("abs", root[[1]] - "1.25992104989487316476721060727822835") <
+      "10^-34"
   )
   root <- as.list(pari_polroots("x^2 - x - 1"))
   expect_true(
-    pari_call("abs", root[[2]] - "1.61803398874989484820458683436563811") < "10^-34"
+    pari_call("abs", root[[2]] - "1.61803398874989484820458683436563811") <
+      "10^-34"
   )
   expect_gp(pari_polroots("x^5 - x + 1"), "polroots(x^5 - x + 1)")
   local_pari_options(precision = 57)
@@ -169,7 +171,12 @@ test_that("pari_ellinit()", {
   b2 <- a[1]^2 + 4 * a[2]
   b4 <- 2 * a[4] + a[1] * a[3]
   b6 <- a[3]^2 + 4 * a[5]
-  b8 <- a[1]^2 * a[5] + 4 * a[2] * a[5] - a[1] * a[3] * a[4] + a[2] * a[3]^2 - a[4]^2
+  b8 <- a[1]^2 *
+    a[5] +
+    4 * a[2] * a[5] -
+    a[1] * a[3] * a[4] +
+    a[2] * a[3]^2 -
+    a[4]^2
   disc <- -b2^2 * b8 - 8 * b4^3 - 27 * b6^2 + 9 * b2 * b4 * b6
   curve <- pari_ellinit(a)
   expect_gp(pari_get(curve, "disc"), sprintf("%.0f", disc))
@@ -179,7 +186,10 @@ test_that("pari_ellinit()", {
   )
   expect_gp(curve, "ellinit([0, -1, 1, -10, -20])")
   expect_gp(pari_ellinit(c(1, 2), 7), "ellinit([1, 2], 7)")
-  expect_gp(pari_ellinit("[1, 2]", domain = "Mod(1, 7)"), "ellinit([1, 2], Mod(1, 7))")
+  expect_gp(
+    pari_ellinit("[1, 2]", domain = "Mod(1, 7)"),
+    "ellinit([1, 2], Mod(1, 7))"
+  )
   # not a curve
   expect_gp(pari_ellinit(c(0, 0)), "[]")
   # needs PARI's database of curves, which is not there
@@ -189,9 +199,30 @@ test_that("pari_ellinit()", {
 test_that("elliptic curves have the invariants of Cremona's tables", {
   # ecdata: 11a1, 37a1 and 389a1, of rank 0, 1 and 2
   curves <- list(
-    list("[0,-1,1,-10,-20]", "11", 0L, "5", "1.26920930427955", "0.253841860855911"),
-    list("[0,0,1,-1,0]", "37", 1L, "1", "5.98691729246392", "0.305999773834052"),
-    list("[0,1,1,-2,0]", "389", 2L, "1", "4.98042512171011", "0.759316500288427")
+    list(
+      "[0,-1,1,-10,-20]",
+      "11",
+      0L,
+      "5",
+      "1.26920930427955",
+      "0.253841860855911"
+    ),
+    list(
+      "[0,0,1,-1,0]",
+      "37",
+      1L,
+      "1",
+      "5.98691729246392",
+      "0.305999773834052"
+    ),
+    list(
+      "[0,1,1,-2,0]",
+      "389",
+      2L,
+      "1",
+      "4.98042512171011",
+      "0.759316500288427"
+    )
   )
   for (row in curves) {
     names(row) <- c("curve", "conductor", "rank", "torsion", "period", "value")
@@ -220,9 +251,27 @@ test_that("elliptic curves have the invariants of Cremona's tables", {
 
 test_that("each named function has the name and the arguments of GP", {
   named <- c(
-    "gcd", "lcm", "factor", "divisors", "isprime", "nextprime", "precprime",
-    "primes", "primepi", "eulerphi", "moebius", "numdiv", "sigma", "znorder",
-    "binomial", "fibonacci", "bernfrac", "zeta", "polroots", "bnfinit", "ellinit"
+    "gcd",
+    "lcm",
+    "factor",
+    "divisors",
+    "isprime",
+    "nextprime",
+    "precprime",
+    "primes",
+    "primepi",
+    "eulerphi",
+    "moebius",
+    "numdiv",
+    "sigma",
+    "znorder",
+    "binomial",
+    "fibonacci",
+    "bernfrac",
+    "zeta",
+    "polroots",
+    "bnfinit",
+    "ellinit"
   )
   table <- gp_functions()
   for (name in named) {

@@ -22,7 +22,13 @@ child_r <- function(script, frame = parent.frame()) {
   )
   do.call(
     "on.exit",
-    list(bquote({.(child)$kill(); unlink(.(file))}), add = TRUE),
+    list(
+      bquote({
+        .(child)$kill()
+        unlink(.(file))
+      }),
+      add = TRUE
+    ),
     envir = frame
   )
   child
@@ -45,7 +51,9 @@ child_says <- function(child, word, seconds = 120) {
     left <- as.numeric(end - Sys.time(), units = "secs")
     if (left <= 0 || (!child$is_alive() && !child$is_incomplete_output())) {
       stop(
-        "the child did not say \"", word, "\", but:\n",
+        "the child did not say \"",
+        word,
+        "\", but:\n",
         paste(seen, collapse = "\n")
       )
     }

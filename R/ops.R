@@ -91,7 +91,11 @@ Math.zupari_gen <- function(x, ...) {
     trunc = "truncate",
     stop_zupari(
       "argument",
-      paste0("`", .Generic, "()` is not defined for PARI values: use pari_call()"),
+      paste0(
+        "`",
+        .Generic,
+        "()` is not defined for PARI values: use pari_call()"
+      ),
       call
     )
   )

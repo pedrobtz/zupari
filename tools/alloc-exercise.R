@@ -3,7 +3,9 @@
 # With the argument "baseline" it stops before PARI starts.
 library(zupari)
 loaded <- pari
-if (identical(commandArgs(TRUE), "baseline")) quit(save = "no")
+if (identical(commandArgs(TRUE), "baseline")) {
+  quit(save = "no")
+}
 
 # Nothing is caught but the division. Sizes are numbers, because R's regular
 # expressions, which read "2M", crash when an allocation of theirs fails.
@@ -20,10 +22,13 @@ shared <- pari_call("gcd", list(12, "18"), NULL)
 field <- pari_get("quadgen(5)", "disc")
 invisible(gc())
 stopifnot(
-  identical(text, paste0(
-    "[1606938044258990275541962092341162602522202993782792835301376, ",
-    "x^2 + 1/3, \"text\", List([1, 2])]"
-  )),
+  identical(
+    text,
+    paste0(
+      "[1606938044258990275541962092341162602522202993782792835301376, ",
+      "x^2 + 1/3, \"text\", List([1, 2])]"
+    )
+  ),
   identical(as.character(f), "[274177, 1; 67280421310721, 1]"),
   identical(e, "inverse"),
   identical(as.integer(parts[[2]]), c(1L, 1L)),

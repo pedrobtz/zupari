@@ -81,7 +81,11 @@ as.pari <- function(x) {
 pari_real <- function(x, precision) {
   call <- sys.call()
   if (missing(precision)) {
-    stop_zupari("argument", "`precision` must be given: it has no default", call)
+    stop_zupari(
+      "argument",
+      "`precision` must be given: it has no default",
+      call
+    )
   }
   precision <- parse_precision(precision, call)
   if (!is.numeric(x) && !is.character(x)) {

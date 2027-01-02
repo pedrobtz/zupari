@@ -53,10 +53,24 @@ random_doubles <- function(n) {
 # The same number as an exact GP expression, from the bits that C prints.
 exact_gp <- function(x) {
   hex <- sprintf("%a", x)
-  parts <- regmatches(hex, regexec("^(-?)0x([01])[.]?([0-9a-f]*)p([+-][0-9]+)$", hex))
-  vapply(parts, function(p) {
-    sprintf("%s0x%s%s * 2^(%s - %d)", p[[2]], p[[3]], p[[4]], p[[5]], 4L * nchar(p[[4]]))
-  }, "")
+  parts <- regmatches(
+    hex,
+    regexec("^(-?)0x([01])[.]?([0-9a-f]*)p([+-][0-9]+)$", hex)
+  )
+  vapply(
+    parts,
+    function(p) {
+      sprintf(
+        "%s0x%s%s * 2^(%s - %d)",
+        p[[2]],
+        p[[3]],
+        p[[4]],
+        p[[5]],
+        4L * nchar(p[[4]])
+      )
+    },
+    ""
+  )
 }
 
 # What a call gives, as text: its value, what it prints, or the class of its
@@ -67,7 +81,9 @@ outcome <- function(code) {
   printed <- utils::capture.output(
     value <- tryCatch(code, error = function(e) class(e)[[1L]])
   )
-  if (inherits(value, "zupari_gen")) value <- as.character(value)
+  if (inherits(value, "zupari_gen")) {
+    value <- as.character(value)
+  }
   list(value = value, printed = printed)
 }
 
@@ -88,8 +104,15 @@ split_arguments <- function(x) {
 # there in a checkout, where the coverage job and a developer run the tests.
 read_published <- function(file) {
   path <- testthat::test_path("published", file)
-  if (!file.exists(path)) testthat::skip("published values are not in the tarball")
-  utils::read.delim(path, comment.char = "#", quote = "", colClasses = "character")
+  if (!file.exists(path)) {
+    testthat::skip("published values are not in the tarball")
+  }
+  utils::read.delim(
+    path,
+    comment.char = "#",
+    quote = "",
+    colClasses = "character"
+  )
 }
 
 # A real number agrees with a published decimal, but for the last of its digits.

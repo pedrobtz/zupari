@@ -7,12 +7,24 @@ test_that("a handle raises an error once the package is unloaded", {
     evaluate <- pari
     unloadNamespace("zupari")
     uses <- list(
-      print, format, as.character, as.double, as.integer, as.list, abs, sign,
-      function(x) x + 1, function(x) 1 + x, function(x) -x, function(x) x == x
+      print,
+      format,
+      as.character,
+      as.double,
+      as.integer,
+      as.list,
+      abs,
+      sign,
+      function(x) x + 1,
+      function(x) 1 + x,
+      function(x) -x,
+      function(x) x == x
     )
     for (f in uses) {
       e <- tryCatch(f(x), error = identity)
-      if (!inherits(e, "zupari_unloaded_error") || !inherits(e, "zupari_error")) {
+      if (
+        !inherits(e, "zupari_unloaded_error") || !inherits(e, "zupari_error")
+      ) {
         stop(deparse(f), " gave ", class(e)[[1L]])
       }
     }
@@ -46,7 +58,9 @@ test_that("unloading many times leaves no finalizer behind", {
     for (i in 1:10) {
       library(zupari, lib.loc = lib)
       left[[i]] <- lapply(1:20, function(j) pari(sprintf("x^%d + %d", i, j)))
-      if (i %% 2) left[[i]] <- NULL
+      if (i %% 2) {
+        left[[i]] <- NULL
+      }
       detach("package:zupari")
       unloadNamespace("zupari")
       invisible(gc())

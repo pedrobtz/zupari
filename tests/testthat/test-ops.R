@@ -1,8 +1,19 @@
 # The oracle for an operator is the same expression as GP text.
 
 test_that("arithmetic is what GP computes", {
-  values <- c("7", "-7", "3", "-3", "2^70 + 1", "5/3", "-1/2", "x^2 + 1", "Mod(3, 11)",
-              "1.5", "[1, 2; 3, 4]")
+  values <- c(
+    "7",
+    "-7",
+    "3",
+    "-3",
+    "2^70 + 1",
+    "5/3",
+    "-1/2",
+    "x^2 + 1",
+    "Mod(3, 11)",
+    "1.5",
+    "[1, 2; 3, 4]"
+  )
   ops <- c("+" = "+", "-" = "-", "*" = "*", "/" = "/", "%%" = "%", "%/%" = "\\")
   outcome <- function(code) {
     tryCatch(as.character(code), zupari_error = function(e) class(e)[[1]])
@@ -10,11 +21,17 @@ test_that("arithmetic is what GP computes", {
   pairs <- expand.grid(a = values, b = values, stringsAsFactors = FALSE)
   for (op in names(ops)) {
     code <- sprintf("(%s) %s (%s)", pairs$a, ops[[op]], pairs$b)
-    got <- Map(function(a, b) outcome(match.fun(op)(pari(a), pari(b))), pairs$a, pairs$b)
+    got <- Map(
+      function(a, b) outcome(match.fun(op)(pari(a), pari(b))),
+      pairs$a,
+      pairs$b
+    )
     want <- lapply(code, function(x) outcome(pari(x)))
     expect_identical(stats::setNames(got, code), stats::setNames(want, code))
   }
-  for (a in values) expect_gp(-pari(a), sprintf("-(%s)", a))
+  for (a in values) {
+    expect_gp(-pari(a), sprintf("-(%s)", a))
+  }
   x <- pari("2^70")
   expect_identical(+x, x)
 })
@@ -32,8 +49,10 @@ test_that("powers are exact", {
   expect_identical(as.character(pari("0")^0), "1")
   # sqrt(2): OEIS A002193
   local_pari_options(precision = 38)
-  expect_identical(as.character(pari("2")^pari("1/2")),
-                   "1.4142135623730950488016887242096980786")
+  expect_identical(
+    as.character(pari("2")^pari("1/2")),
+    "1.4142135623730950488016887242096980786"
+  )
   expect_error(pari("2")^0.5, class = "zupari_argument_error")
 })
 
@@ -47,8 +66,16 @@ test_that("a quotient of integers is exact", {
 
 test_that("a remainder is never negative, and the quotient goes with it", {
   # the table of Euclidean division
-  cases <- rbind(c(7, 3, 2, 1), c(-7, 3, -3, 2), c(7, -3, -2, 1), c(-7, -3, 3, 2),
-                 c(6, 3, 2, 0), c(-6, 3, -2, 0), c(6, -3, -2, 0), c(-6, -3, 2, 0))
+  cases <- rbind(
+    c(7, 3, 2, 1),
+    c(-7, 3, -3, 2),
+    c(7, -3, -2, 1),
+    c(-7, -3, 3, 2),
+    c(6, 3, 2, 0),
+    c(-6, 3, -2, 0),
+    c(6, -3, -2, 0),
+    c(-6, -3, 2, 0)
+  )
   for (i in seq_len(nrow(cases))) {
     x <- cases[i, 1]
     y <- cases[i, 2]
@@ -70,7 +97,10 @@ test_that("an R value is converted, on either side", {
   expect_gp(x * "2^127 - 1", "10 * (2^127 - 1)")
   expect_gp(x + "y^2", "y^2 + 10")
   expect_gp(pari("[1, 2]") + c(3, 4), "[4, 6]")
-  expect_gp(matrix(1:4, 2) * pari("[1, 2; 3, 4]"), "[1, 3; 2, 4] * [1, 2; 3, 4]")
+  expect_gp(
+    matrix(1:4, 2) * pari("[1, 2; 3, 4]"),
+    "[1, 3; 2, 4] * [1, 2; 3, 4]"
+  )
   expect_gp(x * pari_real(0.5, 38), "5.")
   expect_gp(pari("[[1, 2], 5]") - list(c(1, 1), 2), "[[0, 1], 3]")
 })
@@ -81,7 +111,11 @@ test_that("comparisons give one plain TRUE or FALSE", {
   pairs <- expand.grid(a = values, b = values, stringsAsFactors = FALSE)
   for (op in ops) {
     code <- sprintf("(%s) %s (%s)", pairs$a, op, pairs$b)
-    got <- mapply(function(a, b) match.fun(op)(pari(a), pari(b)), pairs$a, pairs$b)
+    got <- mapply(
+      function(a, b) match.fun(op)(pari(a), pari(b)),
+      pairs$a,
+      pairs$b
+    )
     want <- vapply(code, gp, "") == "1"
     expect_identical(stats::setNames(got, code), want)
   }
@@ -115,8 +149,18 @@ test_that("the functions with one meaning call PARI's", {
 
 test_that("an operator or function without a clear meaning is refused", {
   x <- pari("4")
-  for (f in list(sqrt, exp, round, signif, cumsum, log, gamma, function(x) !x,
-                 function(x) x & TRUE, function(x) 1 | x)) {
+  for (f in list(
+    sqrt,
+    exp,
+    round,
+    signif,
+    cumsum,
+    log,
+    gamma,
+    function(x) !x,
+    function(x) x & TRUE,
+    function(x) 1 | x
+  )) {
     expect_error(f(x), class = "zupari_argument_error")
   }
 })

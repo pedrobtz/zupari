@@ -238,8 +238,86 @@ interrupt_after(double wait)
 static void interrupt_done(void) { pthread_join(sender, NULL); }
 #endif
 
+/* Without an interrupt some of these loops run for hours. */
+#ifndef _WIN32
+static const char *running = "";
+static void
+give_up(int sig)
+{
+  static const char text[] = "  not interrupted for a minute: ";
+  (void)sig;
+  if (write(2, text, sizeof(text) - 1) < 0 || write(2, running, strlen(running)) < 0
+      || write(2, "\nFAIL\n", 6) < 0) _exit(2);
+  _exit(1);
+}
+static void
+limit(const char *code)
+{ running = code; signal(SIGALRM, give_up); alarm(*code ? 60 : 0); }
+#else
+static void limit(const char *code) { (void)code; }
+#endif
+
 /* A busy machine can hold up one try. A loop that does not look for an interrupt
  * holds up every one: each of these runs for 10 seconds at least. */
+/* One long loop of the library, on operands made before, so that an interrupt
+ * comes in the loop and not while GP makes them. The matrices are random and
+ * square, so of a large rank. */
+static GEN operand; /* a clone */
+static void
+make_operand(void *data)
+{
+  const char *kind = (const char *)data;
+  const long n = *kind == 'c' ? 3000 : 12000;
+  long i, j;
+  GEN x;
+  if (*kind == '/') x = mkvec2(int2n(64000000), subiu(int2n(32000000), 1));
+  else if (*kind == 'r')
+    x = mkvec2(divru(real_1(30000000), 3), divru(real_1(30000000), 7));
+  else if (*kind == '2')
+  {
+    x = zero_F2m_copy(4 * n / 3, 4 * n / 3);
+    for (i = 1; i < lg(x); i++)
+      for (j = 2; j < lg(gel(x,i)) - 1; j++) uel(gel(x,i), j) = pari_rand();
+  }
+  else if (*kind == '3')
+  {
+    x = zero_F3m_copy(n, n);
+    for (i = 1; i <= n; i++)
+      for (j = 1; j <= n; j++) F3m_set(x, j, i, random_Fl(3));
+  }
+  else
+  {
+    x = cgetg(n + 1, t_MAT);
+    for (i = 1; i <= n; i++)
+    {
+      gel(x,i) = cgetg(n + 1, t_VECSMALL);
+      for (j = 1; j <= n; j++) uel(gel(x,i), j) = random_Fl(1000003);
+    }
+  }
+  operand = gclone(x);
+}
+static void
+run_loop(void *data)
+{
+  const char *kind = (const char *)data;
+  GEN x = operand;
+  if (*kind == '/') (void)dvmdii(gel(x,1), gel(x,2), NULL);
+  else if (*kind == 'r') (void)divrr(gel(x,1), gel(x,2));
+  else if (*kind == '2') (void)F2m_ker(x);
+  else if (*kind == '3') (void)F3m_ker(x);
+  else (void)Flm_charpoly(x, 1000003);
+}
+static void free_operand(void *data) { (void)data; gunclone(operand); }
+
+/* GP code, or with an operand the name of a loop. */
+static zp_status
+start_long(const char *code)
+{
+  const char *text;
+  if (operand) return zp_run(run_loop, (void *)code);
+  return evaluate(code, &text);
+}
+
 static int
 stops(const char *code)
 {
@@ -247,10 +325,11 @@ stops(const char *code)
   double late = 0;
   for (try = 0; try < 3; try++)
   {
-    const char *text;
     zp_status status;
     if (!interrupt_after(0.2)) return 0;
-    status = evaluate(code, &text);
+    limit(code);
+    status = start_long(code);
+    limit("");
     late = now() - stop_at;
     interrupt_done();
     if (status != ZP_INTERRUPTED)
@@ -360,6 +439,9 @@ main(void)
     "default(log,3)", "psplothraw([1,2],[1,2])", "psploth(x=0,1,x)",
     "iferr(read(\"selftest.secret\"),E,error(E))"
   };
+  static const char *kinds[] = {
+    "/, integers", "real division", "2: kernel", "3: kernel",
+    "characteristic polynomial" };
   static const char *loops[] = {
     "factor(nextprime(10^45)*nextprime(3*10^45))",
     "while(1,iferr(factor(nextprime(10^45)*nextprime(3*10^45)),E,0))",
@@ -367,8 +449,7 @@ main(void)
     "for(i=1,10^10,)", "while(1,)", "forprime(p=2,10^11,)",
     "10^(10^7)\\3^(10^6)", "primepi(10^14)",
     "qfminim(matid(20),30,0)", "qfrep(matid(12),80)",
-    "localprec(2*10^6);exp(1/3)",
-    "for(i=1,99,matker(matrix(9000,9000,i,j,(i*j+i^2)%2)*Mod(1,2)))"
+    "localprec(2*10^6);exp(1/3)"
   };
   char line[80];
   void *value, *old;
@@ -486,6 +567,12 @@ main(void)
   {
     snprintf(line, sizeof(line), "interrupt: %.50s", loops[i]);
     check(stops(loops[i]), line);
+  }
+  for (i = 0; i < (int)(sizeof(kinds)/sizeof(*kinds)); i++)
+  {
+    snprintf(line, sizeof(line), "interrupt: %s", kinds[i]);
+    check(zp_run(make_operand, (void *)kinds[i]) == ZP_OK && stops(kinds[i]), line);
+    zp_run(free_operand, NULL); operand = NULL;
   }
 #ifndef PARI_POLL_INTERRUPTS
   check(host_still_handles(SIGINT) && raises("1/0", "e_INV")
