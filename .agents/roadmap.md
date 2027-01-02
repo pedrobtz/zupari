@@ -420,7 +420,9 @@ them.
   makes interrupts wait there. One in a few dozen did harm in a loop over `local()`.
 - 2027-01-02: valgrind had not run since Stage 1 and no longer finished in 45 minutes.
   The bridge mapped the whole of `stack_max` again after each entry. It now does so only
-  when the stack has grown.
+  when the stack has grown. The job may take 60 minutes.
+- 2027-01-02: a run of libFuzzer on Linux with the mended harness found that `printf()`
+  lost its text when the format was wrong. Patch 0030 mends it.
 
 **Design.** [§5](design.md#5-embedding-pari-in-r).
 

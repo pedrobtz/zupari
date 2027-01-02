@@ -364,3 +364,14 @@ Patches, in the order applied:
   interrupt leaves variables, lists and maps whole", "a line that does not compile
   leaves nothing behind", "a failed assignment leaves nothing behind".
 
+
+0030-no-text-lost-by-an-error.patch
+  Build a string where an error or an interrupt does not lose it.
+
+  printf(), strprintf(), Str(), strtex() and strexpand() wrote their text into memory
+  from malloc(). An error in the format, or an interrupt while a large value was
+  written, lost it. They now write on PARI's stack, as print() does.
+
+  Found by fuzzing. Test: selftest "a format that fails" and the interrupt of
+  "while(1,Str(" under LeakSanitizer, in platform.sh.
+

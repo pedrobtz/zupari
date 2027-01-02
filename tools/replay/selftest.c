@@ -533,7 +533,8 @@ main(void)
     "for(i=1,10^10,)", "while(1,)", "forprime(p=2,10^11,)",
     "10^(10^7)\\3^(10^6)", "primepi(10^14)",
     "qfminim(matid(20),30,0)", "qfrep(matid(12),80)",
-    "localprec(2*10^6);exp(1/3)"
+    "localprec(2*10^6);exp(1/3)",
+    "while(1,Str(2^300000))"
   };
   char line[80];
   void *value, *old;
@@ -714,6 +715,10 @@ main(void)
         && gives("plotkill(1);plotkill(2);kill(draw);kill(a)", ""), "a copied plot");
   check(raises("plotinit(0,9,9);plotdraw(0)", "e_MISC") && gives("plotkill(0)", ""),
         "a drawing that fails");
+  check(raises("printf(\"%5d|%.3f|%\",1,2.5)", "e_MISC") && raises("strprintf(\"%d\",x)", "e_MISC")
+        && raises("strprintf(\"%d %y\",1,2)", "e_MISC")
+        && gives("strprintf(\"%5d|%.3f|%s\",1,2.5,[x])", "\"    1|2.500|[x]\"")
+        && gives("Str(1,\"a\",[x,2/3])", "\"1a[x, 2/3]\""), "a format that fails");
   check(calls("gcd", 2, ZP_OK, "6") && calls("gcd", 1, ZP_OK, "12")
         && calls("gcd", 0, ZP_BAD_CALL, NULL) && calls("isprime", 1, ZP_OK, "0")
         && calls("nofunction", 1, ZP_NO_FUNCTION, NULL)

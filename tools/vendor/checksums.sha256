@@ -1,6 +1,6 @@
 d22401d85ebf5a59cfd6870b29d9bc0bc1fb0caaa78344d0d26c970027060c97  src/vendor/pari/AUTHORS
 8177f97513213526df2cf6184d8ff986c675afb514d4e68a404010521b880643  src/vendor/pari/COPYING
-395fd81ec623add99f266cffdc207db74f2fad4432e0307a4ff21de96dbf129d  src/vendor/pari/PROVENANCE
+da16c8320cd87200ae966e74452de610ad8a462eef38ac6f6dbcc4cc6f74c59f  src/vendor/pari/PROVENANCE
 82c151d467340d6bb35bd3e22aa630c4321fb38fe2624c36cb1ab3c8324f511b  src/vendor/pari/generated/mpinl.h
 af351b985c056ae5f27580b9291a33881b9e68c2d3e914ea92d4f8e1263e2862  src/vendor/pari/generated/mpker.c
 17678049943f2864095a218482a9cf407d523f75069d6034c040fbd4518906ae  src/vendor/pari/generated/paricfg.h
@@ -149,7 +149,7 @@ e9aa893406a5a5ccd75ae46378247b63c96f5275aae22f88fc1eaf88cac7635d  src/vendor/par
 3cbbc67481d0a398eb28f93a4a85a5d9e92a094b7f1228e657c666492ed077d9  src/vendor/pari/src/language/compile.c
 90d493db9881c930136d9c9fc1cdbcbedcaa68cfdc3f5ab677d42d40890f0fa4  src/vendor/pari/src/language/default.c
 01a2d8c137dbca1dd964f853ec933215cea7610d152ff2054674e99aba120697  src/vendor/pari/src/language/default.h
-1e8b6ced73b55f5ed17763f672c9f35b691293f1e9a02903820b3e8e3eb52b38  src/vendor/pari/src/language/es.c
+3ffddc3eafefb06cf488ef5860a4ffe45256c96c9c9ef3d412cd57e798917b1d  src/vendor/pari/src/language/es.c
 ef8365f4cd4779ff8b143f278e9979709cab1b1497f5ed8f20111ab2bfaa4298  src/vendor/pari/src/language/eval.c
 e392a10174ec7fbe718d80d7bed7b0689015c5fcdf7131857fa98a3487361446  src/vendor/pari/src/language/forprime.c
 7935994be11a756b396a192757963843352b074ef270e3fb8746b3afa39395e0  src/vendor/pari/src/language/gplib.c
