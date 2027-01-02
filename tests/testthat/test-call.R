@@ -176,6 +176,14 @@ test_that("a helper of PARI cannot be called through call() either", {
   expect_gp(pari_call("call", '"gcd"', c(12, 18)), "6")
 })
 
+test_that("a vector that is no structure is an error", {
+  expect_error(
+    pari_call("znconreychar", pari("[1, 2, 3, 4, 5]"), 1),
+    class = "zupari_e_TYPE_error"
+  )
+  expect_identical(gp("primecertisvalid([[5, 1, 1, 1, [7, 8]], 2^200])"), "0")
+})
+
 test_that("named arguments are refused", {
   expect_error(pari_call("gcd", x = 12, y = 18), class = "zupari_argument_error")
   expect_error(pari_call("gcd", 12, y = 18), class = "zupari_argument_error")

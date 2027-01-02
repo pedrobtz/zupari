@@ -375,8 +375,9 @@ gclone_refc(GEN x) { ++bl_refc(x); }
 void
 gunclone(GEN x)
 {
-  if (--bl_refc(x) > 0) return;
+  if (bl_refc(x) > 1) { --bl_refc(x); return; }
   BLOCK_SIGINT_START;
+  bl_refc(x) = 0;
   if (bl_height(x))
     root_block = blockdelete(x, root_block);
   if (bl_next(x)) bl_prev(bl_next(x)) = bl_prev(x);

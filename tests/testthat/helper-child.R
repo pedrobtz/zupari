@@ -1,9 +1,8 @@
-# R processes that a test may interrupt, unload or crash. They load the package
-# as the tests do: installed, or from its source under devtools.
-child_r <- function(script, frame = parent.frame()) {
+# The call that loads the package as the tests do: installed, or from its source
+# under devtools.
+load_call <- function() {
   path <- getNamespaceInfo("zupari", "path")
-  dev <- exists(".__DEVTOOLS__", asNamespace("zupari"), inherits = FALSE)
-  load <- if (dev) {
+  if (exists(".__DEVTOOLS__", asNamespace("zupari"), inherits = FALSE)) {
     bquote(
       getExportedValue("pkgload", "load_all")(
         .(path),
@@ -14,9 +13,13 @@ child_r <- function(script, frame = parent.frame()) {
   } else {
     bquote(library(zupari, lib.loc = .(dirname(path))))
   }
+}
+
+# R processes that a test may interrupt, unload or crash.
+child_r <- function(script, frame = parent.frame()) {
   file <- tempfile(fileext = ".R")
   paths <- bquote(.libPaths(.(.libPaths())))
-  writeLines(c(unlist(lapply(c(paths, load, script), deparse))), file)
+  writeLines(c(unlist(lapply(c(paths, load_call(), script), deparse))), file)
   # R.exe would only start Rterm.exe
   r <- if (.Platform$OS.type == "windows") "Rterm.exe" else "R"
   child <- processx::process$new(

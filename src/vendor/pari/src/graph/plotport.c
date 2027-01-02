@@ -1829,18 +1829,9 @@ wxy_init(GEN wxy, GEN *pW, GEN *pX, GEN *pY, PARI_plot *T)
 static void
 gendraw(PARI_plot *T, GEN wxy, long flag)
 {
-  GEN w, x, y, W, X, Y;
-  long i, l;
+  GEN w, x, y;
   wxy_init(wxy, &w,&x,&y, flag? T: NULL);
-  l = lg(w);
-  /* malloc mandatory in case draw() forks then pari_close(). Done after
-   * wxy_init to avoid leak on error */
-  W = cgetalloc(l, t_VECSMALL);
-  X = cgetalloc(l, t_VECSMALL);
-  Y = cgetalloc(l, t_VECSMALL);
-  for (i = 1; i < l; i++) { W[i] = w[i]; X[i] = x[i]; Y[i] = y[i]; }
-  Draw(T,W,X,Y);
-  pari_free(W); pari_free(X); pari_free(Y);
+  Draw(T,w,x,y);
 }
 void
 psdraw(GEN wxy, long flag)

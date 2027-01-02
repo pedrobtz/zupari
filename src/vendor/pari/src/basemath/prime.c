@@ -627,17 +627,18 @@ PL_isvalid(GEN v)
     long vp;
     if (typ(p) != t_INT)
     {
-      if (lg(p) != 4) return 0;
+      if (typ(p) != t_VEC || lg(p) != 4) return 0;
       a = gel(p,2); C0 = gel(p,3); p = gel(p,1);
       if (typ(p) != t_INT || typ(a) != t_INT || !PL_isvalid(C0)) return 0;
     }
+    if (cmpis(p, 2) < 0) return 0;
     vp = Z_pvalrem(U, p, &U); if (!vp) return 0;
     if (!a)
     {
       if (!BPSW_isprime_small(p)) return 0;
       continue;
     }
-    if (!equalii(gel(C0,1), p)) return 0;
+    if (!equalii(typ(C0) == t_INT? C0: gel(C0,1), p)) return 0;
     ap = Fp_pow(a, diviiexact(N1,p), N);
     if (!equali1(gcdii(subiu(ap,1), N)) || !equali1(Fp_pow(ap, p, N))) return 0;
   }
@@ -777,7 +778,7 @@ check_ecppcertentry(GEN c)
   for(i=1; i<=4; i++)
     if (typ(gel(c,i))!=t_INT) return 0;
   v = gel(c,5);
-  if(typ(v)!=t_VEC) return 0;
+  if(typ(v)!=t_VEC || lg(v)!=3) return 0;
   for(i=1; i<=2; i++)
     if (typ(gel(v,i))!=t_INT) return 0;
   return 1;

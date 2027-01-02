@@ -323,7 +323,9 @@ mapput(GEN T, GEN a, GEN b)
   GEN p = mkvec2(a, b);
   long i;
   if (!ismap(T)) pari_err_TYPE("mapput",T);
+  BLOCK_SIGINT_START
   i = treeinsert(T, p); if (i) change_leaf(T, p, i);
+  BLOCK_SIGINT_END
   set_avma(av);
 }
 
@@ -333,7 +335,10 @@ mapdelete(GEN T, GEN a)
   pari_sp av = avma;
   long s;
   if (!ismap(T)) pari_err_TYPE("mapdelete",T);
-  s = treedelete(T, a); set_avma(av);
+  BLOCK_SIGINT_START
+  s = treedelete(T, a);
+  BLOCK_SIGINT_END
+  set_avma(av);
   if (!s) pari_err_COMPONENT("mapdelete", "not in", strtoGENstr("map"), a);
 }
 

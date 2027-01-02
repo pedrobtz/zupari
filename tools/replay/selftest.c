@@ -12,6 +12,7 @@
 #  include <psapi.h>
 #else
 #  include <pthread.h>
+#  include <sys/mman.h>
 #  include <unistd.h>
 #endif
 
@@ -177,7 +178,14 @@ in_use(void)
 }
 
 #ifndef _WIN32
-static void host_handler(int sig) { (void)sig; }
+/* to return from a real fault would repeat it for ever */
+static void
+host_handler(int sig)
+{
+  static const char text[] = "FAIL a memory fault\n";
+  if (sig != SIGSEGV && sig != SIGFPE) return;
+  _exit(write(2, text, sizeof(text) - 1) < 0 ? 2 : 1);
+}
 static int
 host_still_handles(int sig)
 {
@@ -219,23 +227,26 @@ static int interrupt_after(double wait) { stop_at = now() + wait; return 1; }
 static void interrupt_done(void) { stop_at = HUGE_VAL; }
 #else
 static pthread_t main_thread, sender;
+static volatile sig_atomic_t stopped;
 static int to_itself; /* the signal comes to another thread than PARI's */
 static void *
 send(void *wait)
 {
   double left = *(double *)wait - now();
   if (left > 0) usleep((useconds_t)(1e6 * left));
-  pthread_kill(to_itself ? pthread_self() : main_thread, SIGINT);
+  /* again and again: the host gets one that comes before PARI has begun */
+  do pthread_kill(to_itself ? pthread_self() : main_thread, SIGINT);
+  while (!stopped && !usleep(1000) && !stopped);
   return NULL;
 }
 static int
 interrupt_after(double wait)
 {
-  main_thread = pthread_self();
+  main_thread = pthread_self(); stopped = 0;
   stop_at = now() + wait;
   return !pthread_create(&sender, NULL, send, &stop_at);
 }
-static void interrupt_done(void) { pthread_join(sender, NULL); }
+static void interrupt_done(void) { stopped = 1; pthread_join(sender, NULL); }
 #endif
 
 /* Without an interrupt some of these loops run for hours. */
@@ -432,6 +443,46 @@ no_copy_behind(void)
   evaluate("w=M=0", &text);
   return good;
 }
+
+/* Statements that change variables, a list and a map all the time. Whatever they were
+ * doing, all are as before, or as one of them leaves it. */
+static int
+whole_after(void)
+{
+  static const struct { const char *code, *whole; } work[] = {
+    { "while(1,sf())", "sx==5&&sy==[1,2]" },
+    { "while(1,sg(1))", "sg(2)==[2,2^80]" },
+    { "while(1,listsort(L,1))", "listsort(L,1);Vec(L)==vector(60,i,i)" },
+    { "while(1,for(i=1,40,mapput(m,i,i));for(i=1,40,if(i%3,mapdelete(m,i))))",
+      "k=Vec(m);#k>=13&&k==Set(k)&&#select(i->mapget(m,i)!=i,k)==0" }
+  };
+  const char *text;
+  char before[40];
+  int i, k, good = 1;
+  evaluate("sf()=local(sx,sy);sx=[sy,3];sy=sx;sx\n"
+           "sg(a)=my(b=2^80,c);c=[a,b];return(c)\n"
+           "sx=5;sy=[1,2];L=List(vector(60,i,7*i%61));m=Map();for(i=1,40,mapput(m,i,i))",
+           &text);
+  for (k = 0; k < (int)(sizeof(work)/sizeof(*work)) && good; k++)
+    for (i = 0; i < 500 && good; i++)
+    {
+      good = interrupt_after(1e-6 * (double)(300 + i * 7919 % 997))
+             && evaluate(work[k].code, &text) == ZP_INTERRUPTED;
+      interrupt_done();
+      good = good && gives(work[k].whole, "1");
+      if (k > 1 || !good) continue;
+      good = evaluate("getheap()[1]", &text) == ZP_OK;
+      if (i == 0) snprintf(before, sizeof(before), "%s", text);
+      else if (strcmp(before, text))
+      {
+        fprintf(stderr, "  %s: %s blocks, then %s\n", work[k].code, before, text);
+        good = 0;
+      }
+    }
+  if (!good) fprintf(stderr, "  %s, interrupt %d\n", work[k-1].code, i);
+  evaluate("kill(sx);kill(sy);kill(sf);kill(sg);kill(L);kill(m);kill(k)", &text);
+  return good;
+}
 #endif
 
 /* name(12, 18), or as many of the two as n says */
@@ -523,7 +574,15 @@ main(void)
   check(raises("\"a\\", "e_SYNTAX") && raises("[1,\"a\\)", "e_SYNTAX"),
         "a string that does not end");
   check(raises("error(\"mine\")", "e_USER"), "user error");
-  for (i = 0; i < 2000 && good; i++) good = raises("[1,2]^-1/0", "e_TYPE");
+  good = evaluate("getheap()[1]", &text) == ZP_OK && snprintf(line, sizeof(line), "%s", text);
+  good = good && raises("f(x)=for(i=1,3,g(i);while(1,2;my(a,a)));", "e_SYNTAX")
+    && gives("getheap()[1]", line);
+  check(good, "a line that does not compile leaves nothing behind");
+  good = raises("my(a=[1,2]);a[9]=0", "e_COMPONENT") && raises("my(a=[1,2]);a[1]=1/0", "e_INV")
+    && raises("my(a=matrix(2,2));a[1,]=[1]", "e_DIM")
+    && gives("iferr(my(a=[[1],2]);a[1][4]++,E,1)", "1") && gives("getheap()[1]", line);
+  check(good, "a failed assignment leaves nothing behind");
+  for (i = 0, good = 1; i < 2000 && good; i++) good = raises("[1,2]^-1/0", "e_TYPE");
   check(good && gives("1+1", "2"), "2000 errors in a row");
   check(zp_run(stack_top, &yes) == ZP_OK && yes, "stack given back");
   check(zp_run(buffers, &left) == ZP_OK && left == 0, "errors leave no buffer behind");
@@ -616,6 +675,7 @@ main(void)
   to_itself = 0;
   check(any_moment(), "interrupt: at any moment");
   check(no_copy_behind(), "interrupted assignments leave no copy behind");
+  check(whole_after(), "an interrupt leaves variables, lists and maps whole");
   signal(SIGINT, SIG_IGN);
   (void)interrupt_after(0.05);
   check(gives("for(i=1,10^7,);2", "2"), "interrupt: ignored where the host ignores it");
@@ -652,6 +712,8 @@ main(void)
               "draw(3,4);plotinit(2,90,90);plotcopy(1,2,10,20);"
               "a=plotexport(\"svg\",2);draw(13,24);a==plotexport(\"svg\",1)", "1")
         && gives("plotkill(1);plotkill(2);kill(draw);kill(a)", ""), "a copied plot");
+  check(raises("plotinit(0,9,9);plotdraw(0)", "e_MISC") && gives("plotkill(0)", ""),
+        "a drawing that fails");
   check(calls("gcd", 2, ZP_OK, "6") && calls("gcd", 1, ZP_OK, "12")
         && calls("gcd", 0, ZP_BAD_CALL, NULL) && calls("isprime", 1, ZP_OK, "0")
         && calls("nofunction", 1, ZP_NO_FUNCTION, NULL)
@@ -660,6 +722,16 @@ main(void)
   check(raises("call(\"_parfor_worker\",[[1,2],3])", "e_NOTFUNC")
         && raises("call(\"_polclass_worker\",[1,2,3])", "e_NOTFUNC")
         && gives("call(\"_+_\",[1,2])", "3"), "helpers of PARI");
+  check(raises("znconreychar([1,2,3,4,5],1)", "e_TYPE"), "a vector that is no structure");
+  check(gives("primecertisvalid([[5,1,1,1,[7,8]],2^200])", "0")
+        && gives("primecertisvalid([7,[2,Vecsmall([3,2,3])]])", "0")
+        && gives("primecertisvalid([7,[2,[3,2,3]]])", "1")
+        && gives("primecertisvalid([7,[2,[3,2,5]]])", "0")
+        && gives("primecertisvalid([7,[1]])", "0")
+        && raises("primecertexport([[5,1,1,1,[7]]])", "e_TYPE")
+        && gives("primecertisvalid(primecert(2^89-1))", "1")
+        && gives("primecertisvalid(primecert(10^15+37,1))", "1"),
+        "a certificate that is none");
   check(zp_eval("default(linewrap,60);default(linewrap,0);print(1)", &value) == ZP_OK
         && contains(zp_output(), "1\n"), "streams: after line wrapping");
 
@@ -691,6 +763,20 @@ main(void)
   check(zp_start(600000, 0) == ZP_OK && gives("2^100+1", "1267650600228229401496703205377"),
         "start with a small stack");
   zp_stop(); zp_start(4000000, 64000000);
+#ifndef _WIN32
+  /* open a page of the unused stack: a reset closes it again */
+  {
+    void *page = (void *)pari_mainstack->vbot;
+    int ends[2];
+    good = !pipe(ends) && !mprotect(page, (size_t)sysconf(_SC_PAGESIZE), PROT_READ)
+      && gives("1+1", "2") && write(ends[1], page, 1) == 1;
+    check(good, "a stack that did not grow is left alone");
+    good = gives("#vector(10^6,i,i)", "1000000") && write(ends[1], page, 1) < 0
+      && pari_mainstack->size == pari_mainstack->rsize;
+    check(good, "a stack that grew is given back");
+    close(ends[0]); close(ends[1]);
+  }
+#endif
   /* options */
   o = zp_get_options();
   check(o.stack == 4000000 && o.stack_max >= 64000000 && o.stack_max < 64100000

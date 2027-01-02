@@ -1,5 +1,4 @@
 test_that("a handle raises an error once the package is unloaded", {
-  lib <- dirname(getNamespaceInfo("zupari", "path"))
   child <- child_r(bquote({
     expect_dead <- .(expect_dead)
     x <- pari("[2^100, x]")
@@ -38,7 +37,7 @@ test_that("a handle raises an error once the package is unloaded", {
 
     # a new start knows its own handles only
     withCallingHandlers(
-      library(zupari, lib.loc = .(lib)),
+      .(load_call()),
       message = function(m) stop("loading again says: ", conditionMessage(m))
     )
     y <- pari("[2^100, x]")
@@ -55,11 +54,10 @@ test_that("a handle raises an error once the package is unloaded", {
 })
 
 test_that("unloading many times leaves no finalizer behind", {
-  child <- child_r(quote({
-    lib <- dirname(getNamespaceInfo("zupari", "path"))
+  child <- child_r(bquote({
     left <- list()
     for (i in 1:10) {
-      library(zupari, lib.loc = lib)
+      .(load_call())
       left[[i]] <- lapply(1:20, function(j) pari(sprintf("x^%d + %d", i, j)))
       if (i %% 2) {
         left[[i]] <- NULL
@@ -70,7 +68,7 @@ test_that("unloading many times leaves no finalizer behind", {
     }
     rm(left)
     invisible(gc())
-    library(zupari, lib.loc = lib)
+    .(load_call())
     cat("result", as.character(pari("10!")), "\n")
   }))
   expect_identical(trimws(child_says(child, "result")), "3628800")

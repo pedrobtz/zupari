@@ -23,20 +23,14 @@ extern void freeep(entree *ep);
 
 int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size);
 
-static volatile sig_atomic_t timing = 0;
-static volatile int expired = 0;
+static volatile sig_atomic_t expired = 0;
 
-/* How PARI itself handles a signal: raise an error, or wait for the end of a
- * critical section, which then raises SIGINT. */
+/* An input that takes too long is interrupted, as a user does it. Between two
+ * entries SIGINT is the host's, and does nothing. */
 static void
-on_time(int sig)
-{
-  (void)sig;
-  if (!timing) return;
-  expired = 1;
-  if (PARI_SIGINT_block) PARI_SIGINT_pending = SIGINT;
-  else { timing = 0; pari_err(e_MISC, "out of time"); }
-}
+on_time(int sig) { (void)sig; expired = 1; raise(SIGINT); }
+static void
+on_interrupt(int sig) { (void)sig; }
 
 static void
 set_timer(int on)
@@ -47,19 +41,15 @@ set_timer(int on)
   setitimer(ITIMER_PROF, &t, NULL);
 }
 
-/* The clock can stop PARI only while PARI runs. */
-static zp_status
-timed(zp_status status) { timing = 0; return status; }
-#define TIMED(entry) (timing = 1, timed(entry))
-
 static void
 catch_signals(void)
 {
   struct sigaction a;
   memset(&a, 0, sizeof(a));
-  a.sa_handler = on_time;
   a.sa_flags = SA_NODEFER; /* the handler is left by a jump */
+  a.sa_handler = on_time;
   sigaction(SIGPROF, &a, NULL);
+  a.sa_handler = on_interrupt;
   sigaction(SIGINT, &a, NULL);
 }
 
@@ -126,7 +116,7 @@ forget_body(void *data)
 }
 
 static int
-run(void (*body)(void *), void *data) { return TIMED(zp_run(body, data)) == ZP_OK; }
+run(void (*body)(void *), void *data) { return zp_run(body, data) == ZP_OK; }
 
 /* The text can be too deep or too long to read, which is not a wrong answer */
 static int
@@ -147,11 +137,11 @@ round_trip(const char *code, void *x)
   pair p;
   p.x = (GEN)zp_pari_value(x); p.y = NULL; p.yes = 0;
   if (!run(exact_body, &p) || !p.yes) return;
-  if (TIMED(zp_text(x, &text)) != ZP_OK) return;
+  if (zp_text(x, &text) != ZP_OK) return;
   copy = strdup(text);
   if (run(forget_body, NULL))
   {
-    zp_status status = TIMED(zp_eval(copy, &y));
+    zp_status status = zp_eval(copy, &y);
     if (status == ZP_OK && y)
     {
       p.y = (GEN)zp_pari_value(y);
@@ -197,11 +187,11 @@ call_by_name(const uint8_t *data, size_t size, void *x)
   }
   /* R cannot name PARI's own helpers, which do not check what they get. */
   if (!isalpha((unsigned char)*names[hash % n])) return;
-  if (TIMED(zp_text(x, &text)) != ZP_OK) return;
+  if (zp_text(x, &text) != ZP_OK) return;
   before = strdup(text);
-  (void)TIMED(zp_call(names[hash % n], args, (int)(hash / n % 4), &value));
+  (void)zp_call(names[hash % n], args, (int)(hash / n % 4), &value);
   zp_free(value);
-  if (TIMED(zp_text(x, &text)) == ZP_OK && strcmp(text, before) && !expired
+  if (zp_text(x, &text) == ZP_OK && strcmp(text, before) && !expired
       && !has_cache((GEN)zp_pari_value(x)))
   {
     fprintf(stderr, "ORACLE: %s changed its argument\n%s\n-> %s\n",
@@ -231,7 +221,7 @@ LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
 {
   static int runs = 0;
   char *code;
-  void *x;
+  void *x = NULL;
   if (size > 4096 || memchr(data, 0, size)) return -1;
   code = (char *)malloc(size + 1);
   memcpy(code, data, size); code[size] = 0;
@@ -239,12 +229,13 @@ LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
   if (zp_start(1000000, 64000000) != ZP_OK) abort();
   expired = 0;
   set_timer(1);
-  if (TIMED(zp_eval(code, &x)) == ZP_OK && x && !expired)
+  if (zp_eval(code, &x) == ZP_OK && x && !expired)
   {
     round_trip(code, x);
     if (!expired) call_by_name(data, size, x);
   }
   set_timer(0);
+  zp_free(x);
   if (leaves_state(code) || ++runs % 500 == 0 || !run(forget_body, NULL))
     zp_stop();
   free(code);

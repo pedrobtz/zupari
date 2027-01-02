@@ -411,6 +411,16 @@ them.
   of megabytes after a few dozen. Patches 0023 and 0025 deal with it, but for the clones
   that `bnfinit()` and a few others make for themselves
   ([#21](https://github.com/pedrobtz/zupari/issues/21)).
+- 2027-01-02: the first fuzzing of calls by name found that PARI reads inside a vector
+  that only looks like one of its structures, which ends the process. Patch 0027 mends
+  `znstar()`'s structure and the certificates of primality. The others, such as a `bnf`,
+  are [#22](https://github.com/pedrobtz/zupari/issues/22).
+- 2027-01-02: an interrupt could come between two statements that belong together, and
+  PARI then freed a user's value twice, or left a list or a map with holes. Patch 0029
+  makes interrupts wait there. One in a few dozen did harm in a loop over `local()`.
+- 2027-01-02: valgrind had not run since Stage 1 and no longer finished in 45 minutes.
+  The bridge mapped the whole of `stack_max` again after each entry. It now does so only
+  when the stack has grown.
 
 **Design.** [§5](design.md#5-embedding-pari-in-r).
 

@@ -1,0 +1,72 @@
+Look at the shape of a structure before reading inside it.
+
+The check for the structure of znstar() read a component of the first component
+before it knew that this is a vector. The checks of a certificate of primality
+read the components of a point, of a factor or of an entry that can have fewer,
+or can be a number. A vector that is not such a structure then ended the process:
+znconreychar([1,2,3,4,5], 1), primecertisvalid([7,[2,[3,2,3]]]). A factor 1 in a
+certificate was divided out for ever. Each is now an error, or not valid.
+
+Test: selftest "a vector that is no structure", "a certificate that is none";
+test-call.R.
+
+--- a/src/basemath/char.c
++++ b/src/basemath/char.c
+@@ -24,9 +24,9 @@ int
+ checkznstar_i(GEN G)
+ {
+   return (typ(G) == t_VEC && lg(G) == 6
++      && typ(gel(G,1)) == t_VEC && lg(gel(G,1)) == 3
+       && typ(znstar_get_N(G)) == t_INT
+-      && typ(znstar_get_faN(G)) == t_VEC
+-      && typ(gel(G,1)) == t_VEC && lg(gel(G,1)) == 3);
++      && typ(znstar_get_faN(G)) == t_VEC);
+ }
+ 
+ int
+--- a/src/basemath/ecpp.c
++++ b/src/basemath/ecpp.c
+@@ -1627,9 +1627,8 @@ ecppisvalid_i(GEN c)
+     if (expi(c) >= trustbits) return 0; /* >= 2^trustbits */
+     return BPSW_psp(c);
+   }
+-  if (typ(c) != t_VEC || lgcert <= 1) return 0;
+-  ql = veclast(c); if (lg(ql)-1 != 5) return 0;
+-  ql = cert_get_q(ql);
++  if (!check_ecppcert(c)) return 0;
++  ql = cert_get_q(veclast(c));
+   if (expi(ql) >= trustbits || !BPSW_psp(ql)) return 0;
+   worker = strtofunction("_primecertisvalid_ecpp_worker");
+   check = gen_parapply(worker, c);
+--- a/src/basemath/prime.c
++++ b/src/basemath/prime.c
+@@ -627,17 +627,18 @@ PL_isvalid(GEN v)
+     long vp;
+     if (typ(p) != t_INT)
+     {
+-      if (lg(p) != 4) return 0;
++      if (typ(p) != t_VEC || lg(p) != 4) return 0;
+       a = gel(p,2); C0 = gel(p,3); p = gel(p,1);
+       if (typ(p) != t_INT || typ(a) != t_INT || !PL_isvalid(C0)) return 0;
+     }
++    if (cmpis(p, 2) < 0) return 0;
+     vp = Z_pvalrem(U, p, &U); if (!vp) return 0;
+     if (!a)
+     {
+       if (!BPSW_isprime_small(p)) return 0;
+       continue;
+     }
+-    if (!equalii(gel(C0,1), p)) return 0;
++    if (!equalii(typ(C0) == t_INT? C0: gel(C0,1), p)) return 0;
+     ap = Fp_pow(a, diviiexact(N1,p), N);
+     if (!equali1(gcdii(subiu(ap,1), N)) || !equali1(Fp_pow(ap, p, N))) return 0;
+   }
+@@ -777,7 +778,7 @@ check_ecppcertentry(GEN c)
+   for(i=1; i<=4; i++)
+     if (typ(gel(c,i))!=t_INT) return 0;
+   v = gel(c,5);
+-  if(typ(v)!=t_VEC) return 0;
++  if(typ(v)!=t_VEC || lg(v)!=3) return 0;
+   for(i=1; i<=2; i++)
+     if (typ(gel(v,i))!=t_INT) return 0;
+   return 1;

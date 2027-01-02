@@ -317,3 +317,50 @@ Patches, in the order applied:
 
   Test: selftest "a copied plot", under UBSan in platform.sh.
 
+
+0027-no-structure-without-its-shape.patch
+  Look at the shape of a structure before reading inside it.
+
+  The check for the structure of znstar() read a component of the first component
+  before it knew that this is a vector. The checks of a certificate of primality
+  read the components of a point, of a factor or of an entry that can have fewer,
+  or can be a number. A vector that is not such a structure then ended the process:
+  znconreychar([1,2,3,4,5], 1), primecertisvalid([7,[2,[3,2,3]]]). A factor 1 in a
+  certificate was divided out for ever. Each is now an error, or not valid.
+
+  Test: selftest "a vector that is no structure", "a certificate that is none";
+  test-call.R.
+
+
+0028-no-copy-of-a-drawing.patch
+  Draw without a copy that an error loses.
+
+  plotdraw() and psdraw() copied three lists with malloc(), for a screen in a process
+  of its own. There is none here: what they call can raise an error, and plotdraw()
+  always does, because no screen is compiled in. The copies were then lost. The lists
+  are on PARI's stack already.
+
+  Test: selftest "a drawing that fails" under LeakSanitizer, in platform.sh; valgrind
+  over test-call.R.
+
+
+0029-no-value-half-dropped.patch
+  Drop and replace a value in one step.
+
+  An interrupt could come between two statements that belong together. Taking a local
+  variable away, before its value was freed, lost the value: about once in 2,500
+  interrupts of a loop with my(a = w). Others leave PARI with a value that it frees
+  twice, or that it frees while something still uses it: the end of local(x), which
+  could also remove the x of the user, the result of return(), and the locks on a value
+  or a function in use. A list that was being sorted, and a map that was being changed,
+  were left half done, with elements missing. Interrupts now wait for the end of each.
+  A sort can still be interrupted while it compares.
+
+  The compiler keeps the code of loops and functions in blocks until the line is done.
+  An interrupt or an error before that lost them. So did an assignment to a component
+  that failed, a[9] = 0, which lost all of a. Both are now freed.
+
+  Test: selftest "interrupted assignments leave no copy behind", many times, and "an
+  interrupt leaves variables, lists and maps whole", "a line that does not compile
+  leaves nothing behind", "a failed assignment leaves nothing behind".
+

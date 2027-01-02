@@ -349,7 +349,9 @@ zp_run(void (*body)(void *), void *data)
     else if (status == ZP_RESIZED) tmp_restore(saved.file.file);
     pari_buffers_release(buffers);
     set_avma(pari_mainstack->top);
-    if (pari_mainstack->top) parivstack_reset();
+    /* only a stack that grew: it maps the whole of stack_max again */
+    if (pari_mainstack->top && pari_mainstack->size != pari_mainstack->rsize)
+      parivstack_reset();
   }
   else
   { /* the cleanup itself failed: the stack could not be given back */

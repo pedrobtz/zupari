@@ -2724,6 +2724,7 @@ ensure_nb(GEN L, long l)
   long nmax = list_nmax(L), i, lw;
   GEN v, w;
   if (l <= nmax) return;
+  BLOCK_SIGINT_START
   if (nmax)
   {
     nmax <<= 1;
@@ -2744,6 +2745,7 @@ ensure_nb(GEN L, long l)
   }
   list_data(L) = v;
   L[1] = evaltyp(list_typ(L))|evallg(nmax);
+  BLOCK_SIGINT_END
 }
 
 GEN
@@ -2894,36 +2896,29 @@ gtolist(GEN x)
 void
 listsort(GEN L, long flag)
 {
-  long i, l;
+  long i, l, lnew;
   pari_sp av = avma;
   GEN perm, v, vnew;
 
   if (typ(L) != t_LIST) pari_err_TYPE("listsort",L);
   v = list_data(L); l = v? lg(v): 1;
   if (l < 3) return;
-  if (flag)
-  {
-    long lnew;
-    perm = gen_indexsort_uniq(L, (void*)&cmp_universal, cmp_nodata);
-    lnew = lg(perm); /* may have changed since 'uniq' */
-    vnew = cgetg(lnew,t_VEC);
-    for (i=1; i<lnew; i++) {
-      long c = perm[i];
-      gel(vnew,i) = gel(v,c);
-      gel(v,c) = NULL;
-    }
-    if (l != lnew) { /* was shortened */
-      for (i=1; i<l; i++)
-        if (gel(v,i)) gunclone_deep(gel(v,i));
-      l = lnew;
-    }
+  perm = flag? gen_indexsort_uniq(L, (void*)&cmp_universal, cmp_nodata)
+             : gen_indexsort(L, (void*)&cmp_universal, cmp_nodata);
+  lnew = lg(perm); /* may have changed since 'uniq' */
+  vnew = cgetg(lnew,t_VEC);
+  BLOCK_SIGINT_START
+  for (i=1; i<lnew; i++) {
+    long c = perm[i];
+    gel(vnew,i) = gel(v,c);
+    gel(v,c) = NULL;
   }
-  else
-  {
-    perm = gen_indexsort(L, (void*)&cmp_universal, cmp_nodata);
-    vnew = cgetg(l,t_VEC);
-    for (i=1; i<l; i++) gel(vnew,i) = gel(v,perm[i]);
+  if (l != lnew) { /* was shortened */
+    for (i=1; i<l; i++)
+      if (gel(v,i)) gunclone_deep(gel(v,i));
   }
-  for (i=1; i<l; i++) gel(v,i) = gel(vnew,i);
-  v[0] = vnew[0]; set_avma(av);
+  for (i=1; i<lnew; i++) gel(v,i) = gel(vnew,i);
+  v[0] = vnew[0];
+  BLOCK_SIGINT_END
+  set_avma(av);
 }
