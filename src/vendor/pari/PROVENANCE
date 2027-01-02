@@ -292,3 +292,28 @@ Patches, in the order applied:
 
   Test: test-functions.R, bnfinit(x^2-1), under UBSan in native-checks.yaml.
 
+
+0025-no-memory-left-behind.patch
+  Leave no memory behind when a computation is abandoned.
+
+  An error or an interrupt jumps over the code that frees memory from malloc(). The
+  garbage collector copies what it keeps into such memory, as much as PARI's stack
+  holds, and bnfinit() and quadclassunit() keep tables in it, 400 KB at least. An
+  interrupt lost it for good. Such memory is now in a list, and the host frees what is
+  left of it at the end of each entry.
+
+  Clones that bnfinit() makes for itself are still lost: PARI cannot tell them from
+  those it keeps.
+
+  Found by LeakSanitizer. Test: selftest "interrupt: at any moment", under
+  LeakSanitizer in platform.sh.
+
+
+0026-no-size-from-nowhere.patch
+  Do not calculate with the size of a plot that was not read.
+
+  plotinit() with both sizes given read the default size from memory that nothing had
+  written, and subtracted one from it, which can overflow. The result was not used.
+
+  Test: selftest "a copied plot", under UBSan in platform.sh.
+

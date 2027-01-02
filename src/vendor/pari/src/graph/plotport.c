@@ -249,7 +249,7 @@ plotinit(long ne, GEN x, GEN y, long flag)
   }
   else
   {
-    if (!x || !y) pari_get_plot(&T);
+    if (!x || !y) pari_get_plot(&T); else T.width = T.height = 1;
     xi = initrect_get_arg(x, T.width -1);
     yi = initrect_get_arg(y, T.height-1);
   }

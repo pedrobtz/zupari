@@ -4264,7 +4264,7 @@ wrGEN(GEN x, FILE *f)
     wr_long((long)p->base,f);
     _lfwrite(GENbinbase(p), L,f);
   }
-  pari_free((void*)p);
+  pari_scratch_free((void*)p);
 }
 
 static void
@@ -4308,7 +4308,7 @@ rdGEN(FILE *f)
   GENbin *p;
 
   if (!L) return gen_0;
-  p = (GENbin*)pari_malloc(sizeof(GENbin) + L*sizeof(long));
+  p = (GENbin*)pari_scratch_malloc(sizeof(GENbin) + L*sizeof(long));
   p->len  = L;
   p->x    = (GEN)rd_long(f);
   p->base = (GEN)rd_long(f);

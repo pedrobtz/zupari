@@ -356,6 +356,7 @@ zp_run(void (*body)(void *), void *data)
     status = ZP_ERROR;
     set_avma(pari_mainstack->top);
   }
+  pari_scratch_release();
   give_back_interrupts();
   active = 0;
   while (waiting)

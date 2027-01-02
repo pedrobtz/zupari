@@ -407,6 +407,10 @@ them.
   kept fails with an error of R's own.
 - 2027-01-02: 0012 was amended. GCC warned about writing to a file that is always
   `NULL`, which failed the Ubuntu job of `platforms.yaml` after Stage 4.
+- 2027-01-02: an interrupt used to lose the memory that PARI was copying into, hundreds
+  of megabytes after a few dozen. Patches 0023 and 0025 deal with it, but for the clones
+  that `bnfinit()` and a few others make for themselves
+  ([#21](https://github.com/pedrobtz/zupari/issues/21)).
 
 **Design.** [§5](design.md#5-embedding-pari-in-r).
 

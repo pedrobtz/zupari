@@ -1351,11 +1351,11 @@ gc_all(pari_sp av, int n, ...)
   }
   else
   {
-    GEN z, **v = (GEN**)pari_malloc(n*sizeof(GEN*));
+    GEN z, **v = (GEN**)pari_scratch_malloc(n*sizeof(GEN*));
     for (i=0; i<n; i++) { v[i] = va_arg(a,GEN*); *v[i] = (GEN)copy_bin(*v[i]); }
     set_avma(av);
     for (i=0; i<n; i++) *v[i] = bin_copy((GENbin*)*v[i]);
-    z = *v[0]; pari_free(v); va_end(a); return z;
+    z = *v[0]; pari_scratch_free(v); va_end(a); return z;
   }
 }
 
@@ -1375,13 +1375,13 @@ bin_copy(GENbin *p)
   GEN x, y, base;
   long dx, len;
 
-  x   = p->x; if (!x) { pari_free(p); return gen_0; }
+  x   = p->x; if (!x) { pari_scratch_free(p); return gen_0; }
   len = p->len;
   base= p->base; dx = x - base;
   y = (GEN)memcpy((void*)new_chunk(len), (void*)GENbinbase(p), len*sizeof(long));
   y += dx;
   p->rebase(y, ((ulong)y-(ulong)x));
-  pari_free(p); return y;
+  pari_scratch_free(p); return y;
 }
 
 INLINE GEN

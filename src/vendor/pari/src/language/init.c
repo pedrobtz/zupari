@@ -2166,6 +2166,65 @@ gcopy_avma(GEN x, pari_sp *AVMA)
   return y;
 }
 
+/* Memory that no computation leaves behind. An error or an interrupt jumps over
+ * the code that frees it, and the host calls pari_scratch_release() at the end. */
+typedef union scratch {
+  struct { union scratch *prev, *next; } link;
+  double align[2];
+} scratch;
+static THREAD scratch *scratch_list = NULL;
+
+static void
+scratch_link(scratch *s)
+{
+  s->link.prev = NULL; s->link.next = scratch_list;
+  if (scratch_list) scratch_list->link.prev = s;
+  scratch_list = s;
+}
+static void
+scratch_unlink(scratch *s)
+{
+  if (s->link.prev) s->link.prev->link.next = s->link.next;
+  else scratch_list = s->link.next;
+  if (s->link.next) s->link.next->link.prev = s->link.prev;
+}
+void*
+pari_scratch_malloc(size_t size)
+{
+  scratch *s = NULL;
+  BLOCK_SIGINT_START
+  if (size <= ~(size_t)0 - sizeof(*s)) s = (scratch*)malloc(sizeof(*s) + size);
+  if (s) scratch_link(s);
+  BLOCK_SIGINT_END
+  if (!s) pari_err(e_MEM);
+  return (void*)(s + 1);
+}
+void
+pari_scratch_free(void *pointer)
+{
+  scratch *s;
+  if (!pointer) return;
+  s = (scratch*)pointer - 1;
+  BLOCK_SIGINT_START
+  scratch_unlink(s); free(s);
+  BLOCK_SIGINT_END
+}
+void
+pari_scratch_realloc_ip(void **pointer, size_t size)
+{
+  scratch *s = (scratch*)*pointer - 1, *t = NULL;
+  BLOCK_SIGINT_START
+  scratch_unlink(s);
+  if (size <= ~(size_t)0 - sizeof(*s)) t = (scratch*)realloc(s, sizeof(*s) + size);
+  scratch_link(t? t: s);
+  if (t) *pointer = (void*)(t + 1);
+  BLOCK_SIGINT_END
+  if (!t) pari_err(e_MEM);
+}
+void
+pari_scratch_release(void)
+{ while (scratch_list) pari_scratch_free((void*)(scratch_list + 1)); }
+
 /* [copy_bin/bin_copy:] same as gcopy_avma but use NULL to code an exact 0, and
  * make shallow copies of finalized t_LISTs */
 static GEN
@@ -2351,7 +2410,7 @@ GENbin*
 copy_bin(GEN x)
 {
   long t = taille0(x);
-  GENbin *p = (GENbin*)pari_malloc(sizeof(GENbin) + t*sizeof(long));
+  GENbin *p = (GENbin*)pari_scratch_malloc(sizeof(GENbin) + t*sizeof(long));
   pari_sp AVMA = (pari_sp)(GENbinbase(p) + t);
   p->rebase = &shiftaddress;
   p->len = t;
@@ -2364,7 +2423,7 @@ GENbin*
 copy_bin_canon(GEN x)
 {
   long t = taille0_canon(x);
-  GENbin *p = (GENbin*)pari_malloc(sizeof(GENbin) + t*sizeof(long));
+  GENbin *p = (GENbin*)pari_scratch_malloc(sizeof(GENbin) + t*sizeof(long));
   pari_sp AVMA = (pari_sp)(GENbinbase(p) + t);
   p->rebase = &shiftaddress_canon;
   p->len = t;

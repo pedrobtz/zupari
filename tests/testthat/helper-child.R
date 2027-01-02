@@ -29,6 +29,8 @@ child_r <- function(script, frame = parent.frame()) {
     "on.exit",
     list(
       bquote({
+        # one that is done may still be writing what covr counted
+        .(child)$wait(5000)
         .(child)$kill()
         unlink(.(file))
       }),

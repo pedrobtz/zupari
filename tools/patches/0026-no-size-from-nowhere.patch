@@ -1,0 +1,18 @@
+Do not calculate with the size of a plot that was not read.
+
+plotinit() with both sizes given read the default size from memory that nothing had
+written, and subtracted one from it, which can overflow. The result was not used.
+
+Test: selftest "a copied plot", under UBSan in platform.sh.
+
+--- a/src/graph/plotport.c
++++ b/src/graph/plotport.c
+@@ -249,7 +249,7 @@ plotinit(long ne, GEN x, GEN y, long flag)
+   }
+   else
+   {
+-    if (!x || !y) pari_get_plot(&T);
++    if (!x || !y) pari_get_plot(&T); else T.width = T.height = 1;
+     xi = initrect_get_arg(x, T.width -1);
+     yi = initrect_get_arg(y, T.height-1);
+   }
