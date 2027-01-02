@@ -1,7 +1,6 @@
 # R processes that a test may interrupt, unload or crash. They load the package
 # as the tests do: installed, or from its source under devtools.
 child_r <- function(script, frame = parent.frame()) {
-  testthat::skip_if_not_installed("processx")
   path <- getNamespaceInfo("zupari", "path")
   dev <- exists(".__DEVTOOLS__", asNamespace("zupari"), inherits = FALSE)
   load <- if (dev) {
