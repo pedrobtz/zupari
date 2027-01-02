@@ -46,7 +46,7 @@ One row per boundary the package crosses. An oracle knows the answer.
 | GP functions called by name    | the same call written as GP text, one per argument signature      | `test-call.R` |
 | Named functions                | the same call written as GP text, and a published value           | `test-functions.R` |
 | Number fields and curves       | Cremona's tables of elliptic curves and OEIS, as single values     | `test-functions.R` |
-| Number fields of degree above 2 | gap #19                                                          |            |
+| Number fields of degree above 2 | gap #19 | gap #19 |
 | Integer sequences              | OEIS b-files for a fixed list of A-numbers                        | `test-oeis.R`, in `coverage.yaml`: not in the tarball |
 <!-- markdownlint-enable MD013 -->
 
