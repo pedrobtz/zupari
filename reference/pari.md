@@ -44,10 +44,28 @@ The text may have several lines. Statements are separated by a semicolon
 or a new line, and the value is the last one's. What the expression
 prints appears in R once it has ended.
 
+## Interrupting
+
+Ctrl-C, or the stop button, stops a computation within about a second,
+and is an ordinary interrupt in R:
+[`tryCatch()`](https://rdrr.io/r/base/conditions.html) can catch it as
+`interrupt`. GP's own `iferr()` cannot. The result is lost, and PARI
+works normally afterwards. A handler that asks R to resume gets an error
+of class `zupari_interrupt_error`, because PARI cannot go on.
+
+## How long a handle lives
+
 A handle does not survive the session: it is lost by
 [`saveRDS()`](https://rdrr.io/r/base/readRDS.html) or in a saved
-workspace. Convert it with
+workspace, and by unloading the package. Using one raises an error of
+class `zupari_handle_error`, or `zupari_unloaded_error` while the
+package is not loaded. Convert it with
 [`as.character()`](https://rdrr.io/r/base/character.html) first.
+
+A forked process, as of
+[`parallel::mclapply()`](https://rdrr.io/r/parallel/mclapply.html), can
+use the handles of its parent and compute with them. It must convert
+what it returns, because its own handles mean nothing to the parent.
 
 ## What GP code cannot do
 

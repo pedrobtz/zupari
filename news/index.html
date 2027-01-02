@@ -52,6 +52,8 @@
 <code><a href="https://rdrr.io/r/base/integer.html" class="external-link">as.integer()</a></code>, <code><a href="https://rdrr.io/r/base/double.html" class="external-link">as.double()</a></code> and <code><a href="https://rdrr.io/r/base/list.html" class="external-link">as.list()</a></code> convert a handle to R values. A number that the R type cannot hold exactly raises <code>zupari_inexact_error</code> (<a href="https://github.com/pedrobtz/zupari/issues/5" class="external-link">#5</a>).</li>
 <li>
 <code><a href="../reference/pari_real.html">pari_real()</a></code> makes a real number from a double or a decimal text, at a precision that you choose (<a href="https://github.com/pedrobtz/zupari/issues/5" class="external-link">#5</a>).</li>
+<li>Ctrl-C stops a computation, on every platform, and is an ordinary interrupt in R. GP’s <code>iferr()</code> does not catch it, and the next call works (<a href="https://github.com/pedrobtz/zupari/issues/7" class="external-link">#7</a>).</li>
+<li>A handle that was saved, or that is older than the last time the package was loaded, raises <code>zupari_handle_error</code> for every use. While the package is unloaded, it raises <code>zupari_unloaded_error</code>. A forked process can use its parent’s handles (<a href="https://github.com/pedrobtz/zupari/issues/7" class="external-link">#7</a>).</li>
 <li>GP code cannot read or write files, start programs or read environment variables (<a href="https://github.com/pedrobtz/zupari/issues/4" class="external-link">#4</a>).</li>
 </ul></div>
   </main></div>

@@ -41,7 +41,7 @@ print(x, ...)
 [`format()`](https://rdrr.io/r/base/format.html) return one string.
 [`print()`](https://rdrr.io/r/base/print.html) returns `x`, invisibly.
 All raise an error of class `zupari_handle_error` for a handle from
-another session.
+another session, or from before the package was unloaded.
 
 ## Details
 

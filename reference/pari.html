@@ -70,8 +70,24 @@ variable or a function that one expression defines is there for the next.</p>
 <p>The text may have several lines. Statements are separated by a semicolon or
 a new line, and the value is the last one's. What the expression prints
 appears in R once it has ended.</p>
-<p>A handle does not survive the session: it is lost by <code><a href="https://rdrr.io/r/base/readRDS.html" class="external-link">saveRDS()</a></code> or in a
-saved workspace. Convert it with <code><a href="https://rdrr.io/r/base/character.html" class="external-link">as.character()</a></code> first.</p>
+    </div>
+    <div class="section level2">
+    <h2 id="interrupting">Interrupting<a class="anchor" aria-label="anchor" href="#interrupting"></a></h2>
+    <p>Ctrl-C, or the stop button, stops a computation within about a second, and is
+an ordinary interrupt in R: <code><a href="https://rdrr.io/r/base/conditions.html" class="external-link">tryCatch()</a></code> can catch it as <code>interrupt</code>. GP's own
+<code>iferr()</code> cannot. The result is lost, and PARI works normally afterwards. A
+handler that asks R to resume gets an error of class
+<code>zupari_interrupt_error</code>, because PARI cannot go on.</p>
+    </div>
+    <div class="section level2">
+    <h2 id="how-long-a-handle-lives">How long a handle lives<a class="anchor" aria-label="anchor" href="#how-long-a-handle-lives"></a></h2>
+    <p>A handle does not survive the session: it is lost by <code><a href="https://rdrr.io/r/base/readRDS.html" class="external-link">saveRDS()</a></code> or in a
+saved workspace, and by unloading the package. Using one raises an error of class
+<code>zupari_handle_error</code>, or <code>zupari_unloaded_error</code> while the package is not
+loaded. Convert it with <code><a href="https://rdrr.io/r/base/character.html" class="external-link">as.character()</a></code> first.</p>
+<p>A forked process, as of <code><a href="https://rdrr.io/r/parallel/mclapply.html" class="external-link">parallel::mclapply()</a></code>, can use the handles of its
+parent and compute with them. It must convert what it returns, because its own
+handles mean nothing to the parent.</p>
     </div>
     <div class="section level2">
     <h2 id="what-gp-code-cannot-do">What GP code cannot do<a class="anchor" aria-label="anchor" href="#what-gp-code-cannot-do"></a></h2>

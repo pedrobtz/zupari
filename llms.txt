@@ -5,9 +5,7 @@ library to R. PARI factors integers, tests primes, and works with
 polynomials, number fields, elliptic curves and L-functions, all in
 exact arithmetic.
 
-**This package is at an early stage.** Everything below works.
-Interrupting a long computation and using handles after a fork do not
-yet. The
+**This package is at an early stage.** Everything below works. The
 [roadmap](https://github.com/pedrobtz/zupari/blob/main/.agents/roadmap.md)
 shows what comes next.
 
