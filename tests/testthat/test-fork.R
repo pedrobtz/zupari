@@ -15,7 +15,14 @@ test_that("a forked child computes what the parent does", {
     }
   )
   here <- lapply(work[1:5], function(f) f())
-  there <- parallel::mclapply(work, function(f) f(), mc.cores = 2)
+  # mc.cleanup would end a child that is about to exit with SIGTERM. valgrind
+  # then calls memory of the C library lost.
+  there <- parallel::mclapply(
+    work,
+    function(f) f(),
+    mc.cores = 2,
+    mc.cleanup = FALSE
+  )
   expect_identical(there[1:5], here)
   expect_identical(there[[6]], "[1, 2, 6, 24, 120]")
   expect_identical(as.character(x), here[[1]])
