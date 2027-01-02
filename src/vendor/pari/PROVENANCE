@@ -239,3 +239,170 @@ Patches, in the order applied:
   Found by calling functions by name in tools/fuzz/harness.c under ASan. Test:
   selftest "helpers of PARI", and test-call.R.
 
+
+0021-poll-in-long-loops.patch
+  Look for an interrupt in every long loop.
+
+  Where an interrupt cannot jump out of its handler, as on Windows, PARI looks at
+  a flag in new_chunk() and between the instructions of GP code. A loop that does
+  neither ran to its end, for minutes: for(i=1,10^10,), whose body has no
+  instructions, the division of large numbers, the enumeration of short vectors,
+  counting primes, and elimination in matrices over small fields. Each of them
+  now looks as well. They were found by timing how long the flag waited, over
+  PARI's own test suite and over about 130 computations that are longer.
+
+  The flag is volatile, because another thread sets it. PARI_POLL_INTERRUPTS turns
+  the same code on elsewhere, to test it.
+
+  Test: selftest "interrupt", on Windows and in the polling build of platform.sh;
+  test-interrupt.R.
+
+
+0022-errors-unblock-interrupts.patch
+  Leave every interrupt-blocked section when an error is raised.
+
+  An error inside BLOCK_SIGINT_START skips BLOCK_SIGINT_END: newblock() without
+  memory, or a copy of a value that is too deep. If iferr() caught it, interrupts
+  stayed blocked for the rest of the computation.
+
+  Test: selftest "an error that is caught leaves interrupts unblocked".
+
+
+0023-no-copy-without-an-owner.patch
+  An interrupt leaves no copy without an owner.
+
+  A value is assigned by copying it and then storing the copy. An interrupt between
+  the two, which takes as long as the copy, lost the copy for good: 30 interrupts of
+  v = w, for a w of 60 MB, lost 560 MB. Copies to variables, to parts of them and to
+  lists now happen in a section that interrupts wait for. Temporary copies that an
+  algorithm of PARI makes for itself are still lost, as they are after an error.
+
+  listinsert() makes its copy before it moves the other elements, because the copy can
+  fail.
+
+  Test: selftest "interrupted assignments leave no copy behind".
+
+
+0024-no-infinity-to-long.patch
+  Do not convert minus infinity to an integer in bnfinit().
+
+  For a polynomial of discriminant 1, such as x^2-1 or x-1, the bound LIMCMAX is 0,
+  and its logarithm went into a long, which C does not define. The result is only
+  compared with a larger one, so no value changes.
+
+  Test: test-functions.R, bnfinit(x^2-1), under UBSan in native-checks.yaml.
+
+
+0025-no-memory-left-behind.patch
+  Leave no memory behind when a computation is abandoned.
+
+  An error or an interrupt jumps over the code that frees memory from malloc(). The
+  garbage collector copies what it keeps into such memory, as much as PARI's stack
+  holds, and bnfinit() and quadclassunit() keep tables in it, 400 KB at least. An
+  interrupt lost it for good. Such memory is now in a list, and the host frees what is
+  left of it at the end of each entry.
+
+  Clones that bnfinit() makes for itself are still lost: PARI cannot tell them from
+  those it keeps.
+
+  Found by LeakSanitizer. Test: selftest "interrupt: at any moment", under
+  LeakSanitizer in platform.sh.
+
+
+0026-no-size-from-nowhere.patch
+  Do not calculate with the size of a plot that was not read.
+
+  plotinit() with both sizes given read the default size from memory that nothing had
+  written, and subtracted one from it, which can overflow. The result was not used.
+
+  Test: selftest "a copied plot", under UBSan in platform.sh.
+
+
+0027-no-structure-without-its-shape.patch
+  Look at the shape of a structure before reading inside it.
+
+  The check for the structure of znstar() read a component of the first component
+  before it knew that this is a vector. The checks of a certificate of primality
+  read the components of a point, of a factor or of an entry that can have fewer,
+  or can be a number. A vector that is not such a structure then ended the process:
+  znconreychar([1,2,3,4,5], 1), primecertisvalid([7,[2,[3,2,3]]]). A factor 1 in a
+  certificate was divided out for ever. Each is now an error, or not valid.
+
+  Test: selftest "a vector that is no structure", "a certificate that is none";
+  test-call.R.
+
+
+0028-no-copy-of-a-drawing.patch
+  Draw without a copy that an error loses.
+
+  plotdraw() and psdraw() copied three lists with malloc(), for a screen in a process
+  of its own. There is none here: what they call can raise an error, and plotdraw()
+  always does, because no screen is compiled in. The copies were then lost. The lists
+  are on PARI's stack already.
+
+  Test: selftest "a drawing that fails" under LeakSanitizer, in platform.sh; valgrind
+  over test-call.R.
+
+
+0029-no-value-half-dropped.patch
+  Drop and replace a value in one step.
+
+  An interrupt could come between two statements that belong together. Taking a local
+  variable away, before its value was freed, lost the value: about once in 2,500
+  interrupts of a loop with my(a = w). Others leave PARI with a value that it frees
+  twice, or that it frees while something still uses it: the end of local(x), which
+  could also remove the x of the user, the result of return(), and the locks on a value
+  or a function in use. A list that was being sorted, and a map that was being changed,
+  were left half done, with elements missing. Interrupts now wait for the end of each.
+  A sort can still be interrupted while it compares.
+
+  The compiler keeps the code of loops and functions in blocks until the line is done.
+  An interrupt or an error before that lost them. So did an assignment to a component
+  that failed, a[9] = 0, which lost all of a. Both are now freed.
+
+  Test: selftest "interrupted assignments leave no copy behind", many times, and "an
+  interrupt leaves variables, lists and maps whole", "a line that does not compile
+  leaves nothing behind", "a failed assignment leaves nothing behind".
+
+
+0030-no-text-lost-by-an-error.patch
+  Build a string where an error or an interrupt does not lose it.
+
+  printf(), strprintf(), Str(), strtex() and strexpand() wrote their text into memory
+  from malloc(). An error in the format, or an interrupt while a large value was
+  written, lost it. They now write on PARI's stack, as print() does.
+
+  Found by fuzzing. Test: selftest "a format that fails" and the interrupt of
+  "while(1,Str(" under LeakSanitizer, in platform.sh.
+
+
+0031-start-from-nothing.patch
+  Start again from nothing.
+
+  pari_close() freed the caches for modular forms and kept the pointers. After the next
+  pari_init(), modular forms were computed from freed memory, and the next pari_close()
+  freed them again. The output format also outlived pari_close(), with the digits that
+  were set. default(realprecision) then changed nothing when it was given the same
+  number again. The stack of locks, for arguments passed by reference, was not freed, and the text that addhelp() gives to one of PARI's own
+  functions stayed, or was lost when it was replaced. All are
+  PARI's own: pari_init() and pari_close() show them without any
+  patch. Loading the package again can be a new start, and the fuzz harness makes many.
+
+  Found by fuzzing, and by running inputs twice, each in a start of its own. Test:
+  selftest "stop and start again after modular forms", under the address sanitizer, and
+  "a start has the default precision, and can change it", "... after an argument passed by
+  reference", "... after addhelp()".
+
+
+0032-no-tables-after-an-error.patch
+  Leave no tables behind after an error, in more places.
+
+  bnrL1() and bnrstark(), subgrouplist() and the functions that plot keep tables in
+  memory from malloc(). An error or an interrupt jumped over the code that frees them, as
+  in patch 0025, which has the list that they now use. plotpointsize() converts its
+  argument before it allocates, and a new read buffer is in PARI's list before an interrupt
+  can be raised. What a plot window keeps stays as it was.
+
+  Found by LeakSanitizer while fuzzing (bnrL1), the others by looking for the same.
+  Test: selftest "an error leaves no tables behind", under LeakSanitizer in platform.sh.
+

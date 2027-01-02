@@ -28,5 +28,11 @@
   number that the R type cannot hold exactly raises `zupari_inexact_error` (#5).
 * `pari_real()` makes a real number from a double or a decimal text, at a precision
   that you choose (#5).
+* Ctrl-C stops a computation, on every platform, and is an ordinary interrupt in R.
+  GP's `iferr()` does not catch it, and the next call works (#7).
+* A handle that was saved, or that is older than the last time the package was
+  loaded, raises `zupari_handle_error` for every use. While the package is unloaded,
+  it raises `zupari_unloaded_error`. A forked process can use its parent's handles
+  (#7).
 * GP code cannot read or write files, start programs or read environment
   variables (#4).

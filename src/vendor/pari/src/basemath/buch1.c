@@ -272,7 +272,7 @@ largeprime(struct buch_quad *B, long q, GEN ex, long np, long nrho)
   {
     if (!pt)
     {
-      pt = (long*) pari_malloc((l+3) * sizeof(long));
+      pt = (long*) pari_scratch_malloc((l+3) * sizeof(long));
       *pt++ = nrho; /* nrho = pt[-3] */
       *pt++ = np;   /* np   = pt[-2] */
       *pt++ = q;    /* q    = pt[-1] */
@@ -295,7 +295,7 @@ clearhash(long **hash)
   for (i=0; i<HASHT; i++) {
     for (pt = hash[i]; pt; ) {
       void *z = (void*)(pt - 3);
-      pt = (long*) pt[0]; pari_free(z);
+      pt = (long*) pt[0]; pari_scratch_free(z);
     }
     hash[i] = NULL;
   }
@@ -311,7 +311,7 @@ GRH_ensure(GRHcheck_t *S, long nb)
   if (S->maxprimes <= nb)
   {
     do S->maxprimes *= 2; while (S->maxprimes <= nb);
-    pari_realloc_ip((void**)&S->primes, S->maxprimes*sizeof(*S->primes));
+    pari_scratch_realloc_ip((void**)&S->primes, S->maxprimes*sizeof(*S->primes));
   }
 }
 /* cache data for all primes up to the LIM */

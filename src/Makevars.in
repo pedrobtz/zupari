@@ -3,8 +3,9 @@
 
 PKG_CPPFLAGS = -Ivendor/pari/generated -Ivendor/pari/src/headers
 PKG_CFLAGS = @ZUPARI_CFLAGS@ $(C_VISIBILITY)
+PKG_LIBS = -lpthread
 
-OBJECTS = init.o gen.o bridge.o $(PARI_OBJECTS)
+OBJECTS = init.o gen.o bridge.o ticker.o $(PARI_OBJECTS)
 
 PARI_OBJECTS = \
   vendor/pari/generated/mpker.o \

@@ -938,6 +938,7 @@ Flm_hess_pre(GEN x, ulong p, ulong pi)
   for (m=2; m<lx-1; m++)
   {
     ulong t = 0;
+    CHECK_CTRLC
     for (i=m+1; i<lx; i++) { t = ucoeff(x,i,m-1); if (t) break; }
     if (i == lx) continue;
     for (j=m-1; j<lx; j++) lswap(ucoeff(x,i,j), ucoeff(x,m,j));

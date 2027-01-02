@@ -82,7 +82,9 @@ test_that("a value or an expression nested too deeply is an error", {
   on.exit(pari("kill(zupari_w)"))
   deep <- "zupari_w = [t]; for(i = 1, 24, zupari_w = subst(zupari_w, t, zupari_w))"
   expect_error(pari(deep), class = "zupari_e_MISC_error")
-  long <- paste(rep("1", 1e5), collapse = "+")
+  # R has 8 MB of C stack on Unix and 64 MB on Windows, and a level takes about
+  # 600 bytes: 1e5 levels are a value there
+  long <- paste(rep("1", 1e6), collapse = "+")
   expect_error(pari(long), class = "zupari_e_MISC_error")
   expect_error(pari(strrep("[", 1e5)), class = "zupari_error")
   expect_identical(gp("1 + 1"), "2")

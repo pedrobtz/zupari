@@ -1627,9 +1627,8 @@ ecppisvalid_i(GEN c)
     if (expi(c) >= trustbits) return 0; /* >= 2^trustbits */
     return BPSW_psp(c);
   }
-  if (typ(c) != t_VEC || lgcert <= 1) return 0;
-  ql = veclast(c); if (lg(ql)-1 != 5) return 0;
-  ql = cert_get_q(ql);
+  if (!check_ecppcert(c)) return 0;
+  ql = cert_get_q(veclast(c));
   if (expi(ql) >= trustbits || !BPSW_psp(ql)) return 0;
   worker = strtofunction("_primecertisvalid_ecpp_worker");
   check = gen_parapply(worker, c);

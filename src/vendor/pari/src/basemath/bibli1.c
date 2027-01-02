@@ -1202,6 +1202,7 @@ forqfvec_i(void *E, long (*fun)(void *, GEN, GEN, double), struct qfvec *qv, GEN
   {
     do
     {
+      CHECK_CTRLC
       if (k>1)
       {
         long l = k-1;
@@ -1379,6 +1380,7 @@ minim0_dolll(GEN a, GEN BORNE, GEN STOCKMAX, long flag, long dolll)
   {
     do
     {
+      CHECK_CTRLC
       if (k>1)
       {
         long l = k-1;
@@ -1553,6 +1555,7 @@ cvp0_dolll(GEN a, GEN target, GEN BORNE, GEN STOCKMAX, long flag, long dolll)
   {
     do
     {
+      CHECK_CTRLC
       if (k>1)
       {
         long l = k-1;

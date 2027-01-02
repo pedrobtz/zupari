@@ -1,0 +1,180 @@
+Look for an interrupt in every long loop.
+
+Where an interrupt cannot jump out of its handler, as on Windows, PARI looks at
+a flag in new_chunk() and between the instructions of GP code. A loop that does
+neither ran to its end, for minutes: for(i=1,10^10,), whose body has no
+instructions, the division of large numbers, the enumeration of short vectors,
+counting primes, and elimination in matrices over small fields. Each of them
+now looks as well. They were found by timing how long the flag waited, over
+PARI's own test suite and over about 130 computations that are longer.
+
+The flag is volatile, because another thread sets it. PARI_POLL_INTERRUPTS turns
+the same code on elsewhere, to test it.
+
+Test: selftest "interrupt", on Windows and in the polling build of platform.sh;
+test-interrupt.R.
+
+--- a/src/basemath/F2v.c
++++ b/src/basemath/F2v.c
+@@ -399,6 +399,7 @@ F2m_ker_sp(GEN x, long deplin)
+   for (k=1; k<=n; k++)
+   {
+     GEN xk = gel(x,k);
++    CHECK_CTRLC
+     j = F2v_find_nonzero(xk, c, m);
+     if (j>m)
+     {
+--- a/src/basemath/F3v.c
++++ b/src/basemath/F3v.c
+@@ -277,6 +277,7 @@ F3m_ker_sp(GEN x, long deplin)
+   for (k=1; k<=n; k++)
+   {
+     GEN xk = gel(x,k);
++    CHECK_CTRLC
+     for (j=1; j<=m; j++)
+       if (F2v_coeff(c,j) && F3v_coeff(xk,j)) break;
+     if (j>m)
+--- a/src/basemath/alglin2.c
++++ b/src/basemath/alglin2.c
+@@ -938,6 +938,7 @@ Flm_hess_pre(GEN x, ulong p, ulong pi)
+   for (m=2; m<lx-1; m++)
+   {
+     ulong t = 0;
++    CHECK_CTRLC
+     for (i=m+1; i<lx; i++) { t = ucoeff(x,i,m-1); if (t) break; }
+     if (i == lx) continue;
+     for (j=m-1; j<lx; j++) lswap(ucoeff(x,i,j), ucoeff(x,m,j));
+--- a/src/basemath/bibli1.c
++++ b/src/basemath/bibli1.c
+@@ -1202,6 +1202,7 @@ forqfvec_i(void *E, long (*fun)(void *, GEN, GEN, double), struct qfvec *qv, GEN
+   {
+     do
+     {
++      CHECK_CTRLC
+       if (k>1)
+       {
+         long l = k-1;
+@@ -1379,6 +1380,7 @@ minim0_dolll(GEN a, GEN BORNE, GEN STOCKMAX, long flag, long dolll)
+   {
+     do
+     {
++      CHECK_CTRLC
+       if (k>1)
+       {
+         long l = k-1;
+@@ -1553,6 +1555,7 @@ cvp0_dolll(GEN a, GEN target, GEN BORNE, GEN STOCKMAX, long flag, long dolll)
+   {
+     do
+     {
++      CHECK_CTRLC
+       if (k>1)
+       {
+         long l = k-1;
+--- a/src/basemath/buch3.c
++++ b/src/basemath/buch3.c
+@@ -811,6 +811,7 @@ minimforunits(GEN nf, long BORNE, ulong w)
+   {
+     do
+     {
++      CHECK_CTRLC
+       if (k>1)
+       {
+         long l = k-1;
+--- a/src/headers/parisys.h
++++ b/src/headers/parisys.h
+@@ -60,12 +60,19 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA. */
+ #endif
+ 
+ #if defined(_WIN32) || defined(__CYGWIN32__)
++#  ifndef PARI_POLL_INTERRUPTS
++#    define PARI_POLL_INTERRUPTS /* elsewhere: to test that code */
++#  endif
++#endif
++#ifdef PARI_POLL_INTERRUPTS
+ /* ANSI C does not allow to longjmp() out of a signal handler, in particular,
+  * the SIGINT handler. On Win32, the handler is executed in another thread, and
+  * longjmp'ing into another thread's stack will utterly confuse the system.
+- * Instead, we check whether win32ctrlc is set in new_chunk(). */
++ * Instead, we check whether win32ctrlc is set in new_chunk(), and in loops
++ * that run for long without it. */
+ BEGINEXTERN
+-  extern int win32ctrlc, win32alrm;
++  extern volatile int win32ctrlc;
++  extern int win32alrm;
+   void dowin32ctrlc(void);
+ ENDEXTERN
+ #define CHECK_CTRLC if (win32ctrlc) dowin32ctrlc();
+--- a/src/kernel/none/mp.c
++++ b/src/kernel/none/mp.c
+@@ -672,6 +672,8 @@ divrr(GEN x, GEN y)
+     LOCAL_HIREMAINDER;
+     LOCAL_OVERFLOW;
+ 
++    CHECK_CTRLC
++
+     if (uel(r1,1) == y0) { qp = ULONG_MAX; k = addll(y0,r1[2]); }
+     else
+     {
+@@ -848,6 +850,8 @@ DIVIDE: /* quotient is nonzero */
+     LOCAL_HIREMAINDER;
+     LOCAL_OVERFLOW;
+ 
++    CHECK_CTRLC
++
+     if (uel(r1,1) == y0)
+     {
+       qp = ULONG_MAX; k = addll(y0,r1[2]);
+--- a/src/language/eval.c
++++ b/src/language/eval.c
+@@ -891,6 +891,7 @@ closure_eval(GEN C)
+   if (PARI_stack_limit && PARI_STACK_TOP(stackelt) <= PARI_stack_limit)
+     pari_err(e_MISC, "deep recursion");
+ #endif
++  CHECK_CTRLC /* here too: code without instructions, as in for(i=a,b,) */
+   t = trace_push(0, C);
+   if (lg(C)==8)
+   {
+--- a/src/language/forprime.c
++++ b/src/language/forprime.c
+@@ -875,6 +875,7 @@ shift_cache(forprime_t *T)
+ ulong
+ u_forprime_next(forprime_t *T)
+ {
++  CHECK_CTRLC
+   if (T->strategy == PRST_diffptr)
+   {
+     for(;;)
+@@ -1009,6 +1010,7 @@ NEXT_CHUNK:
+       if (T->p > T->b) return 0;
+     }
+     else do {
++      CHECK_CTRLC
+       T->p += T->q;
+       if (T->p < T->q || T->p > T->b) { T->p = 0; break; } /* overflow */
+     } while (!uisprime(T->p));
+--- a/src/language/init.c
++++ b/src/language/init.c
+@@ -649,8 +649,9 @@ THREAD VOLATILE int PARI_SIGINT_block = 0, PARI_SIGINT_pending = 0;
+ static void
+ dflt_sigint_fun(void) { pari_err(e_MISC, "user interrupt"); }
+ 
+-#if defined(_WIN32) || defined(__CYGWIN32__)
+-int win32ctrlc = 0, win32alrm = 0;
++#ifdef PARI_POLL_INTERRUPTS
++volatile int win32ctrlc = 0;
++int win32alrm = 0;
+ void
+ dowin32ctrlc(void)
+ {
+--- a/src/systems/mingw/mingw.c
++++ b/src/systems/mingw/mingw.c
+@@ -90,7 +90,8 @@ win32_stack_decommit(void *from, size_t size)
+ void
+ win32_stack_release(void *s) { (void)VirtualFree(s, 0, MEM_RELEASE); }
+ 
+-extern int win32ctrlc, win32alrm;
++extern volatile int win32ctrlc;
++extern int win32alrm;
+ static HANDLE hTimerQueue = NULL;
+ 
+ static void CALLBACK

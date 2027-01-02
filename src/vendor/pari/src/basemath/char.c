@@ -24,9 +24,9 @@ int
 checkznstar_i(GEN G)
 {
   return (typ(G) == t_VEC && lg(G) == 6
+      && typ(gel(G,1)) == t_VEC && lg(gel(G,1)) == 3
       && typ(znstar_get_N(G)) == t_INT
-      && typ(znstar_get_faN(G)) == t_VEC
-      && typ(gel(G,1)) == t_VEC && lg(gel(G,1)) == 3);
+      && typ(znstar_get_faN(G)) == t_VEC);
 }
 
 int

@@ -3,9 +3,15 @@
 
 #include <float.h>
 #include <limits.h>
+#ifndef PARI_POLL_INTERRUPTS
+#  include <errno.h>
+#  include <pthread.h>
+#  include <signal.h>
+#endif
 
 #include "pari.h"
 #include "paripriv.h"
+#include "ticker.h"
 
 /* language/anal.h */
 extern THREAD void *PARI_stack_limit;
@@ -16,8 +22,19 @@ extern entree *do_alias(entree *ep);
 static const zp_options defaults = { 8000000, 1000000000, 38 };
 
 static int started = 0;
+static unsigned long starts = 0; /* how often PARI has started */
 static int active = 0; /* an entry is running, and `env` is its jump target */
 static sigjmp_buf env;
+enum { JUMP_RESIZED = -1, JUMP_ERROR = 1, JUMP_INTERRUPT = 2 };
+
+/* What the caller holds. The value is a copy that does not depend on PARI's
+ * stack, and belongs to one start of PARI. */
+typedef struct handle {
+  GEN value;
+  unsigned long start;
+  struct handle *next; /* in `waiting` */
+} handle;
+static handle *waiting = NULL; /* to be freed when the running entry ends */
 
 static char *result = NULL; /* malloc'ed; owned here until the next entry */
 static int no_memory = 0;
@@ -29,6 +46,88 @@ static size_t c_stack = 0; /* for the next entry; 0: not known */
 
 static struct { char *s; size_t used, size; } printed[2];
 
+/*********************************************************************/
+/*                            INTERRUPTS                             */
+/*********************************************************************/
+static volatile sig_atomic_t interrupted = 0;
+static volatile sig_atomic_t may_jump = 0; /* body() runs, and nothing else */
+
+#ifdef PARI_POLL_INTERRUPTS
+/* PARI calls this, in new_chunk() for the most part, after the ticker has set
+ * win32ctrlc. An answer can wait for the next tick. */
+static int (*wants_to_stop)(void) = NULL;
+
+static void
+on_poll(void)
+{
+  const size_t room = 200000; /* of C stack, for the host's check */
+  char here;
+  if (!may_jump || PARI_SIGINT_block || !wants_to_stop) return;
+  if (PARI_stack_limit
+      && (size_t)labs((long)(&here - (char *)PARI_stack_limit)) < room) return;
+  if (!wants_to_stop()) return;
+  may_jump = 0; interrupted = 1;
+  siglongjmp(env, JUMP_INTERRUPT);
+}
+
+static void
+take_interrupts(void)
+{ win32ctrlc = 0; ticker_start(&win32ctrlc); }
+static void
+give_back_interrupts(void)
+{ ticker_stop(); win32ctrlc = 0; }
+
+void
+zp_on_poll(int (*f)(void)) { wants_to_stop = f; }
+#else
+static struct sigaction host_action;
+static int taken = 0;
+static pthread_t entry_thread;
+
+/* PARI defers a signal while it holds a lock or changes what outlives the
+ * computation: BLOCK_SIGINT_END raises it again. A jump leaves no iferr() a
+ * chance to catch it. */
+static void
+on_sigint(int sig)
+{
+  if (!pthread_equal(pthread_self(), entry_thread))
+  { /* any thread can get it, and only one can jump */
+    int saved = errno;
+    (void)pthread_kill(entry_thread, sig);
+    errno = saved; return;
+  }
+  interrupted = 1;
+  if (!may_jump) return;
+  if (PARI_SIGINT_block) { PARI_SIGINT_pending = sig; return; }
+  may_jump = 0;
+  siglongjmp(env, JUMP_INTERRUPT);
+}
+
+static void
+take_interrupts(void)
+{
+  struct sigaction mine;
+  entry_thread = pthread_self();
+  taken = !sigaction(SIGINT, NULL, &host_action)
+          && ((host_action.sa_flags & SA_SIGINFO)
+              || host_action.sa_handler != SIG_IGN);
+  if (!taken) return;
+  mine.sa_handler = on_sigint;
+  sigemptyset(&mine.sa_mask);
+  mine.sa_flags = SA_NODEFER; /* the handler is left by a jump */
+  taken = !sigaction(SIGINT, &mine, NULL);
+}
+static void
+give_back_interrupts(void)
+{ if (taken) (void)sigaction(SIGINT, &host_action, NULL); }
+
+void
+zp_on_poll(int (*f)(void)) { (void)f; }
+#endif
+
+/*********************************************************************/
+/*                     OUTPUT, ERRORS AND RECOVERY                   */
+/*********************************************************************/
 /* PARI prints. Called with PARI frames live, so the text waits here. */
 static void
 on_output(int err, const char *s, size_t n)
@@ -37,9 +136,12 @@ on_output(int err, const char *s, size_t n)
   if (need > printed[err].size)
   {
     size_t size = 2 * need;
-    char *t = (char *)realloc(printed[err].s, size);
+    char *t;
+    BLOCK_SIGINT_START
+    t = (char *)realloc(printed[err].s, size);
+    if (t) { printed[err].s = t; printed[err].size = size; }
+    BLOCK_SIGINT_END
     if (!t) { no_memory = 1; return; }
-    printed[err].s = t; printed[err].size = size;
   }
   memcpy(printed[err].s + printed[err].used, s, n);
   printed[err].used += n;
@@ -50,10 +152,12 @@ static void
 keep(char **slot, const char *s)
 {
   size_t n = strlen(s) + 1;
+  BLOCK_SIGINT_START
   free(*slot);
   *slot = (char *)malloc(n);
   if (*slot) memcpy(*slot, s, n);
   else no_memory = 1;
+  BLOCK_SIGINT_END
 }
 
 /* Where a syntax error is: the next characters of the source text. */
@@ -70,10 +174,15 @@ add_place(const char *at)
     while (n && ((unsigned char)at[n] & 0xC0) == 0x80) n--;
   }
   m = strlen(error_message);
+  BLOCK_SIGINT_START
   t = (char *)malloc(m + n + 16);
-  if (!t) { no_memory = 1; return; }
-  snprintf(t, m + n + 16, "%s, at \"%.*s\"", error_message, (int)n, at);
-  free(error_message); error_message = t;
+  if (t)
+  {
+    snprintf(t, m + n + 16, "%s, at \"%.*s\"", error_message, (int)n, at);
+    free(error_message); error_message = t;
+  }
+  else no_memory = 1;
+  BLOCK_SIGINT_END
 }
 
 /* PARI calls this when an error is raised and no iferr() catches it, before it
@@ -109,7 +218,8 @@ on_error(GEN e)
 /* Where PARI goes when it abandons an evaluation: numerr > 0 after an error,
  * < 0 after resizing its stack. Must not return. */
 static void
-on_recover(long numerr) { siglongjmp(env, numerr < 0 ? -1 : 1); }
+on_recover(long numerr)
+{ siglongjmp(env, numerr < 0 ? JUMP_RESIZED : JUMP_ERROR); }
 
 static void
 clear(void)
@@ -143,21 +253,26 @@ zp_start(size_t stack, size_t stack_max)
   pari_init_opts(stack < defaults.stack ? defaults.stack : stack, 0, INIT_DFTm);
   if (stack_max || stack < defaults.stack) paristack_setsize(stack, stack_max);
   cb_pari_err_handle = on_error;
+#ifdef PARI_POLL_INTERRUPTS
+  cb_pari_sigint = on_poll;
+#endif
   GP_DATA->breakloop = 0;
   GP_DATA->secure = 1;
   DEBUGMEM = 0; /* or each growth of the stack is a warning */
-  started = 1;
+  started = 1; starts++;
   return ZP_OK;
 }
 
-void
+int
 zp_stop(void)
 {
+  if (active) return 0;
   clear();
-  if (!started || active) return;
+  if (!started) return 1;
   started = 0;
   /* pari_close() would reset R's signal handlers. */
   if (!sigsetjmp(env, 0)) pari_close_opts(INIT_DFTm);
+  return 1;
 }
 
 void
@@ -177,6 +292,13 @@ limit_recursion(char *base)
     room = (size_t)(base - (char *)PARI_stack_limit);
   }
   pari_stackcheck_set(base, room);
+}
+
+static void
+release(handle *h)
+{
+  if (zp_is_live(h)) gunclone_deep(h->value);
+  free(h);
 }
 
 zp_status
@@ -200,28 +322,51 @@ zp_run(void (*body)(void *), void *data)
 #endif
   gp_context_save(&saved);
   buffers = pari_buffers_count();
+  interrupted = may_jump = 0;
+  PARI_SIGINT_block = PARI_SIGINT_pending = 0;
+  take_interrupts();
   jumped = sigsetjmp(env, 0);
   if (phase == 0)
   {
     phase = 1;
-    body(data);
+    may_jump = 1;
+    if (!interrupted) body(data);
   }
-  else if (phase == 1) status = jumped < 0 ? ZP_RESIZED : ZP_ERROR;
+  else if (phase == 1)
+    status = jumped == JUMP_RESIZED ? ZP_RESIZED
+           : jumped == JUMP_INTERRUPT ? ZP_INTERRUPTED : ZP_ERROR;
+  may_jump = 0;
   if (phase == 1)
   {
     phase = 2;
-    if (status == ZP_ERROR) gp_context_restore(&saved);
+    PARI_SIGINT_block = PARI_SIGINT_pending = 0; /* an error can leave them */
+    if (status == ZP_INTERRUPTED)
+    { /* as PARI does after an error, before it jumps */
+      evalstate_reset(); killallfiles();
+    }
+    if (status == ZP_ERROR || status == ZP_INTERRUPTED)
+      gp_context_restore(&saved);
     else if (status == ZP_RESIZED) tmp_restore(saved.file.file);
     pari_buffers_release(buffers);
     set_avma(pari_mainstack->top);
-    if (pari_mainstack->top) parivstack_reset();
+    /* only a stack that grew: it maps the whole of stack_max again */
+    if (pari_mainstack->top && pari_mainstack->size != pari_mainstack->rsize)
+      parivstack_reset();
   }
   else
   { /* the cleanup itself failed: the stack could not be given back */
     status = ZP_ERROR;
     set_avma(pari_mainstack->top);
   }
+  pari_scratch_release();
+  give_back_interrupts();
   active = 0;
+  while (waiting)
+  {
+    handle *h = waiting;
+    waiting = h->next; release(h);
+  }
+  if (interrupted) return ZP_INTERRUPTED;
   if (status == ZP_ERROR && !error_name[0])
   { /* PARI left without an error, as breakpoint() does */
     snprintf(error_name, sizeof(error_name), "e_MISC");
@@ -231,9 +376,30 @@ zp_run(void (*body)(void *), void *data)
   return refusal != ZP_OK ? refusal : status;
 }
 
-/* A handle: a copy that does not depend on PARI's stack. */
-static void *
-new_handle(GEN z) { return gclone(simplify_shallow(z)); }
+int
+zp_is_live(void *value)
+{ return value && started && ((handle *)value)->start == starts; }
+
+void *
+zp_pari_value(void *value) { return ((handle *)value)->value; }
+
+/* Put a handle for z into *slot. No interrupt comes between the copy and its
+ * owner. */
+static void
+give(void **slot, GEN z)
+{
+  handle *h;
+  GEN copy;
+  BLOCK_SIGINT_START
+  copy = gclone(z);
+  h = (handle *)malloc(sizeof(*h));
+  if (h) { h->value = copy; h->start = starts; h->next = NULL; *slot = h; }
+  else gunclone_deep(copy);
+  BLOCK_SIGINT_END
+  if (!h) pari_err(e_MEM);
+}
+static void
+give_value(void **slot, GEN z) { give(slot, simplify_shallow(z)); }
 
 typedef struct { const char *code; void *value; } eval_args;
 
@@ -242,7 +408,7 @@ eval_body(void *data)
 {
   eval_args *a = (eval_args *)data;
   GEN z = gp_read_str_multiline(a->code, NULL);
-  if (z != gnil) a->value = new_handle(z);
+  if (z != gnil) give_value(&a->value, z);
 }
 
 zp_status
@@ -264,6 +430,13 @@ refuse(zp_status status, const char *message)
   keep(&error_message, message);
   refusal = status;
   pari_err(e_MISC, "%s", message);
+}
+
+static GEN
+value_of(void *value)
+{
+  if (!zp_is_live(value)) refuse(ZP_STALE, "a handle from before PARI's stop");
+  return ((handle *)value)->value;
 }
 
 /* A whole double. */
@@ -315,7 +488,7 @@ arg_entry(const zp_arg *x, size_t i)
     case ZP_DECIMALS: return decimal_to_real(x->of.strings[i], prec);
     case ZP_SOURCE: return source_to_value(x->of.strings[i]);
     case ZP_LIST: return arg_value(x->of.items + i);
-    default: return (GEN)x->of.handle;
+    default: return value_of(x->of.handle);
   }
 }
 
@@ -356,7 +529,7 @@ static void
 value_body(void *data)
 {
   operate_args *a = (operate_args *)data;
-  a->value = new_handle(arg_value(a->x));
+  give_value(&a->value, arg_value(a->x));
 }
 
 static zp_status
@@ -402,13 +575,13 @@ operate_body(void *data)
   {
     for (i = 0; i < numberof(unary); i++)
       if (!strcmp(a->op, unary[i].name))
-      { a->value = new_handle(unary[i].f(x)); return; }
+      { give_value(&a->value, unary[i].f(x)); return; }
   }
   else
   {
     for (i = 0; i < numberof(binary); i++)
       if (!strcmp(a->op, binary[i].name))
-      { a->value = new_handle(binary[i].f(x, y)); return; }
+      { give_value(&a->value, binary[i].f(x, y)); return; }
     for (i = 0; i < numberof(comparison); i++)
       if (!strcmp(a->op, comparison[i].name))
       { a->answer = !gequal0(comparison[i].f(x, y)); return; }
@@ -611,7 +784,7 @@ call_body(void *data)
     refuse(ZP_BAD_CALL, stack_sprintf("%s takes at most %ld argument%s, not %ld",
                                       a->op, arity, arity == 1 ? "" : "s", n));
   z = closure_callgenvec(f, args);
-  if (z && z != gnil) a->value = new_handle(z);
+  if (z && z != gnil) give_value(&a->value, z);
 }
 
 zp_status
@@ -648,7 +821,7 @@ zp_shape
 zp_shape_of(void *value)
 {
   zp_shape s = { ZP_SCALAR, 1, 1, 1 };
-  GEN x = entries((GEN)value);
+  GEN x = entries(((handle *)value)->value);
   if (!x) { s.form = ZP_VECTOR; s.n = 0; return s; }
   switch (typ(x))
   {
@@ -667,20 +840,19 @@ zp_shape_of(void *value)
   return s;
 }
 
-typedef struct { GEN x; void **items; size_t n; } elements_args;
+typedef struct { void *x; void **items; size_t n; } elements_args;
 
 static void
 elements_body(void *data)
 {
   elements_args *a = (elements_args *)data;
-  GEN x = entries(a->x);
+  GEN x = entries(value_of(a->x));
   size_t i;
   if (!x) return;
   if (!is_matvec_t(typ(x)) && typ(x) != t_VECSMALL)
-  { a->items[0] = new_handle(x); return; }
+  { give_value(&a->items[0], x); return; }
   for (i = 0; i < a->n; i++)
-    a->items[i] = typ(x) == t_VECSMALL ? gclone(stoi(x[i+1]))
-                                       : gclone(gel(x,i+1));
+    give(&a->items[i], typ(x) == t_VECSMALL ? stoi(x[i+1]) : gel(x,i+1));
 }
 
 zp_status
@@ -689,7 +861,7 @@ zp_elements(void *value, void **items, size_t n)
   elements_args a;
   zp_status status;
   size_t i;
-  a.x = (GEN)value; a.items = items; a.n = n;
+  a.x = value; a.items = items; a.n = n;
   for (i = 0; i < n; i++) items[i] = NULL;
   status = zp_run(elements_body, &a);
   if (status != ZP_OK)
@@ -731,7 +903,7 @@ exact_double(GEN x, double *out)
 }
 
 typedef struct {
-  GEN x;
+  void *x;
   double *doubles;
   int *integers;
   size_t at;
@@ -742,8 +914,8 @@ static void
 numbers_body(void *data)
 {
   numbers_args *a = (numbers_args *)data;
+  GEN x = entries(value_of(a->x));
   zp_shape s = zp_shape_of(a->x);
-  GEN x = entries(a->x);
   for (; a->at < s.n; a->at++)
   {
     pari_sp av = avma;
@@ -768,7 +940,7 @@ zp_numbers(void *value, double *doubles, int *integers, size_t *at)
 {
   numbers_args a;
   zp_status status;
-  a.x = (GEN)value; a.doubles = doubles; a.integers = integers;
+  a.x = value; a.doubles = doubles; a.integers = integers;
   a.at = 0; a.status = ZP_OK;
   status = zp_run(numbers_body, &a);
   *at = a.at;
@@ -776,7 +948,7 @@ zp_numbers(void *value, double *doubles, int *integers, size_t *at)
 }
 
 static void
-text_body(void *value) { keep(&result, GENtostr_raw((GEN)value)); }
+text_body(void *value) { keep(&result, GENtostr_raw(value_of(value))); }
 
 zp_status
 zp_text(void *value, const char **text)
@@ -787,7 +959,13 @@ zp_text(void *value, const char **text)
 }
 
 void
-zp_free(void *value) { if (value && started) gunclone_deep((GEN)value); }
+zp_free(void *value)
+{
+  handle *h = (handle *)value;
+  if (!h) return;
+  if (active) { h->next = waiting; waiting = h; }
+  else release(h);
+}
 
 zp_options
 zp_get_options(void)

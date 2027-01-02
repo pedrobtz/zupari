@@ -31,6 +31,14 @@ echo "== the bridge and the patches"
 echo "== PARI's own test suite"
 tools/replay/run.sh -j $jobs
 
+if [ "$os" != windows ]; then
+  echo "== interrupts by looking for them, as on Windows"
+  make -C tools/replay -j$jobs CC="$CC" BUILD=build-poll \
+    CFLAGS="-O2 -g -DPARI_POLL_INTERRUPTS" > tools/replay/build/make-poll.log 2>&1 ||
+    { tail -n 50 tools/replay/build/make-poll.log; exit 1; }
+  (cd tools/replay/build-poll && ./selftest)
+fi
+
 if [ "$os" = ubuntu ]; then
   echo "== the package, without Perl"
   mkdir -p tools/replay/build/lib

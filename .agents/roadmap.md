@@ -15,7 +15,7 @@ with one sub-issue per stage.
 | 2 | [Handles and errors](#stage-2--handles-and-errors) | quick | [#4](https://github.com/pedrobtz/zupari/issues/4) | [#16](https://github.com/pedrobtz/zupari/pull/16) | 2027-01-01 |
 | 3 | [Conversion](#stage-3--conversion) | quick | [#5](https://github.com/pedrobtz/zupari/issues/5) | [#17](https://github.com/pedrobtz/zupari/pull/17) | 2027-01-01 |
 | 4 | [Calling any function](#stage-4--calling-any-function) | quick | [#6](https://github.com/pedrobtz/zupari/issues/6) | [#18](https://github.com/pedrobtz/zupari/pull/18) | 2027-01-01 |
-| 5 | [Interrupts, forks and saving](#stage-5--interrupts-forks-and-saving) | full | [#7](https://github.com/pedrobtz/zupari/issues/7) | | |
+| 5 | [Interrupts, forks and saving](#stage-5--interrupts-forks-and-saving) | full | [#7](https://github.com/pedrobtz/zupari/issues/7) | [#20](https://github.com/pedrobtz/zupari/pull/20) | 2027-01-02 |
 | 6 | [Assurance](#stage-6--assurance) | quick | [#8](https://github.com/pedrobtz/zupari/issues/8) | | |
 | 7 | [Full CI](#stage-7--full-ci) | full | [#9](https://github.com/pedrobtz/zupari/issues/9) | | |
 | 8 | [v0.1.0 readiness](#stage-8--v010-readiness) | quick | [#10](https://github.com/pedrobtz/zupari/issues/10) | | |
@@ -396,6 +396,40 @@ them.
   Windows.
 - The handle's row in `.agents/assurance.md` has its sequence, fork, unwind
   and owner cells filled.
+
+**Deviations.**
+
+- 2027-01-02: the one-second limit is on the median of three to five interrupts in a
+  process, and a single one may take ten. A busy runner holds up one of them; a loop
+  that does not look for an interrupt holds up all.
+- 2027-01-02: after an unload the exported functions are gone with the namespace, so
+  only the methods raise `zupari_unloaded_error`. A copy of a function that someone
+  kept fails with an error of R's own.
+- 2027-01-02: 0012 was amended. GCC warned about writing to a file that is always
+  `NULL`, which failed the Ubuntu job of `platforms.yaml` after Stage 4.
+- 2027-01-02: an interrupt used to lose the memory that PARI was copying into, hundreds
+  of megabytes after a few dozen. Patches 0023 and 0025 deal with it, but for the clones
+  that `bnfinit()` and a few others make for themselves
+  ([#21](https://github.com/pedrobtz/zupari/issues/21)).
+- 2027-01-02: the first fuzzing of calls by name found that PARI reads inside a vector
+  that only looks like one of its structures, which ends the process. Patch 0027 mends
+  `znstar()`'s structure and the certificates of primality. The others, such as a `bnf`,
+  are [#22](https://github.com/pedrobtz/zupari/issues/22).
+- 2027-01-02: an interrupt could come between two statements that belong together, and
+  PARI then freed a user's value twice, or left a list or a map with holes. Patch 0029
+  makes interrupts wait there. One in a few dozen did harm in a loop over `local()`.
+- 2027-01-02: valgrind had not run since Stage 1 and no longer finished in 45 minutes.
+  The bridge mapped the whole of `stack_max` again after each entry. It now does so only
+  when the stack has grown. The job may take 60 minutes.
+- 2027-01-02: a run of libFuzzer on Linux with the mended harness found that `printf()`
+  lost its text when the format was wrong. Patch 0030 mends it.
+- 2027-01-02: `fuzz.yaml` found that `pari_close()` keeps pointers to the caches for
+  modular forms that it frees, so a second stop in one process frees them again.
+  Nor does a new start reset the number of digits, or the help that `addhelp()` changed.
+  PARI has these without our patches. Patch 0031 mends them.
+- 2027-01-02: fuzzing under LeakSanitizer found that `bnrL1()` loses its tables after an
+  error or an interrupt. `subgrouplist()` and the plots did the same. Patch 0032 puts
+  them in the list of 0025.
 
 **Design.** [§5](design.md#5-embedding-pari-in-r).
 

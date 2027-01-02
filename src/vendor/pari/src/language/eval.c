@@ -45,15 +45,22 @@ static void
 reset_break(void)
 {
   br_status = br_NONE;
-  if (br_res) { gunclone_deep(br_res); br_res = NULL; }
+  if (br_res)
+  {
+    BLOCK_SIGINT_START
+    gunclone_deep(br_res); br_res = NULL;
+    BLOCK_SIGINT_END
+  }
 }
 
 GEN
 return0(GEN x)
 {
   GEN y = br_res;
+  BLOCK_SIGINT_START
   br_res = (x && x != gnil)? gcloneref(x): NULL;
   guncloneNULL_deep(y);
+  BLOCK_SIGINT_END
   br_status = br_RETURN; return NULL;
 }
 
@@ -105,7 +112,9 @@ typedef struct var_cell {
 static void
 new_val_cell(entree *ep, GEN x, char flag)
 {
-  var_cell *v = (var_cell*) pari_malloc(sizeof(var_cell));
+  var_cell *v;
+  BLOCK_SIGINT_START
+  v = (var_cell*) pari_malloc(sizeof(var_cell));
   v->value  = (GEN)ep->value;
   v->prev   = (var_cell*) ep->pvalue;
   v->flag   = flag;
@@ -118,6 +127,7 @@ new_val_cell(entree *ep, GEN x, char flag)
   /* Do this last. In case the clone is <C-C>'ed before completion ! */
   ep->pvalue= (char*)v;
   ep->valence=EpVAR;
+  BLOCK_SIGINT_END
 }
 
 /* kill ep->value and replace by preceding one, poped from value stack */
@@ -127,12 +137,14 @@ pop_val(entree *ep)
   var_cell *v = (var_cell*) ep->pvalue;
   if (v != INITIAL)
   {
-    GEN old_val = (GEN) ep->value; /* protect against SIGINT */
+    GEN old_val = (GEN) ep->value;
+    BLOCK_SIGINT_START
     ep->value  = v->value;
     if (v->flag == COPY_VAL) gunclone_deep(old_val);
     ep->pvalue = (char*) v->prev;
     ep->valence=v->valence;
     pari_free((void*)v);
+    BLOCK_SIGINT_END
   }
 }
 
@@ -160,7 +172,9 @@ pushvalue(entree *ep, GEN x) {
 INLINE void
 zerovalue(entree *ep)
 {
-  var_cell *v = (var_cell*) pari_malloc(sizeof(var_cell));
+  var_cell *v;
+  BLOCK_SIGINT_START
+  v = (var_cell*) pari_malloc(sizeof(var_cell));
   v->value  = (GEN)ep->value;
   v->prev   = (var_cell*) ep->pvalue;
   v->flag   = COPY_VAL;
@@ -168,6 +182,7 @@ zerovalue(entree *ep)
   ep->value = gen_0;
   ep->pvalue= (char*)v;
   ep->valence=EpVAR;
+  BLOCK_SIGINT_END
 }
 
 /* as above IF ep->value was PUSHed, or was created after block number 'loc'
@@ -178,11 +193,20 @@ pop_val_if_newer(entree *ep, long loc)
   var_cell *v = (var_cell*) ep->pvalue;
 
   if (v == INITIAL) return 0;
-  if (v->flag == COPY_VAL && !pop_entree_block(ep, loc)) return 0;
-  ep->value = v->value;
-  ep->pvalue= (char*) v->prev;
-  ep->valence=v->valence;
-  pari_free((void*)v); return 1;
+  {
+    int kept;
+    BLOCK_SIGINT_START
+    kept = v->flag == COPY_VAL && !pop_entree_block(ep, loc);
+    if (!kept)
+    {
+      ep->value = v->value;
+      ep->pvalue= (char*) v->prev;
+      ep->valence=v->valence;
+      pari_free((void*)v);
+    }
+    BLOCK_SIGINT_END
+    return !kept;
+  }
 }
 
 /* set new value of ep directly to val (COPY), do not save last value unless
@@ -195,8 +219,10 @@ changevalue(entree *ep, GEN x)
   else
   {
     GEN old_val = (GEN) ep->value; /* beware: gunclone_deep may destroy old x */
+    BLOCK_SIGINT_START
     ep->value = (void *) gclone(x);
     if (v->flag == COPY_VAL) gunclone_deep(old_val); else v->flag = COPY_VAL;
+    BLOCK_SIGINT_END
   }
 }
 
@@ -206,8 +232,10 @@ copyvalue(entree *ep)
   var_cell *v = (var_cell*) ep->pvalue;
   if (v && v->flag != COPY_VAL)
   {
+    BLOCK_SIGINT_START
     ep->value = (void*) gclone((GEN)ep->value);
     v->flag = COPY_VAL;
+    BLOCK_SIGINT_END
   }
   return (GEN) ep->value;
 }
@@ -346,9 +374,11 @@ change_compo(matcomp *c, GEN res)
     if (lg(res) != lg(p)) pari_err_DIM("matrix row assignment");
     for (i=1; i<lg(p); i++)
     {
-      GEN p1 = gcoeff(p,c->full_row,i); /* Protect against SIGINT */
+      GEN p1 = gcoeff(p,c->full_row,i);
+      BLOCK_SIGINT_START
       gcoeff(p,c->full_row,i) = gclone(gel(res,i));
       if (isclone(p1)) gunclone_deep(p1);
+      BLOCK_SIGINT_END
     }
     return;
   }
@@ -358,9 +388,11 @@ change_compo(matcomp *c, GEN res)
     if (lg(res) != lg(*pt)) pari_err_DIM("matrix col assignment");
   }
 
-  po = *pt; /* Protect against SIGINT */
+  po = *pt;
+  BLOCK_SIGINT_START
   *pt = gclone(res);
   gunclone_deep(po);
+  BLOCK_SIGINT_END
 }
 
 /***************************************************************************
@@ -396,8 +428,10 @@ changelex(long vn, GEN x)
 {
   struct var_lex *v=var+s_var.n+vn;
   GEN old_val = v->value;
+  BLOCK_SIGINT_START
   v->value = gclone(x);
   if (v->flag == COPY_VAL) gunclone_deep(old_val); else v->flag = COPY_VAL;
+  BLOCK_SIGINT_END
 }
 
 INLINE GEN
@@ -406,8 +440,10 @@ copylex(long vn)
   struct var_lex *v = var+s_var.n+vn;
   if (v->flag!=COPY_VAL && v->flag!=REF_VAL)
   {
+    BLOCK_SIGINT_START
     v->value = gclone(v->value);
     v->flag  = COPY_VAL;
+    BLOCK_SIGINT_END
   }
   return v->value;
 }
@@ -431,8 +467,10 @@ INLINE void
 freelex(void)
 {
   struct var_lex *v=var+s_var.n-1;
+  BLOCK_SIGINT_START
   s_var.n--;
   if (v->flag == COPY_VAL) gunclone_deep(v->value);
+  BLOCK_SIGINT_END
 }
 
 INLINE void
@@ -440,20 +478,25 @@ restore_vars(long nbmvar, long nblvar, long nblock)
 {
   long j;
   for(j=1; j<=nbmvar; j++) freelex();
+  if (!nblvar && !nblock) return;
+  BLOCK_SIGINT_START
   for(j=1; j<=nblvar; j++) { s_lvars.n--; pop_val(lvars[s_lvars.n]); }
   for(j=1; j<=nblock; j++) { s_locks.n--; gunclone_deep(locks[s_locks.n]); }
+  BLOCK_SIGINT_END
 }
 
 INLINE void
 restore_trace(long nbtrace)
 {
   long j;
+  BLOCK_SIGINT_START
   for(j=1; j<=nbtrace; j++)
   {
     GEN C = trace[s_trace.n-j].closure;
     clone_unlock(C);
   }
   s_trace.n -= nbtrace;
+  BLOCK_SIGINT_END
 }
 
 INLINE long
@@ -472,10 +515,14 @@ trace_push(long pc, GEN C)
 void
 push_lex(GEN a, GEN C)
 {
-  long vn=pari_stack_new(&s_var);
-  struct var_lex *v=var+vn;
+  long vn;
+  struct var_lex *v;
+  BLOCK_SIGINT_START
+  vn = pari_stack_new(&s_var);
+  v = var+vn; /* var may have moved */
   v->flag  = PUSH_VAL;
   v->value = a;
+  BLOCK_SIGINT_END
   if (C) (void) trace_push(-1, C);
 }
 
@@ -490,8 +537,10 @@ void
 set_lex(long vn, GEN x)
 {
   struct var_lex *v=var+s_var.n+vn;
+  BLOCK_SIGINT_START
   if (v->flag == COPY_VAL) { gunclone_deep(v->value); v->flag = PUSH_VAL; }
   v->value = x;
+  BLOCK_SIGINT_END
 }
 
 void
@@ -532,6 +581,7 @@ pari_close_evaluator(void)
   pari_stack_delete(&s_ptrs);
   pari_stack_delete(&s_var);
   pari_stack_delete(&s_lvars);
+  pari_stack_delete(&s_locks);
   pari_stack_delete(&s_trace);
   pari_stack_delete(&s_relocs);
   pari_stack_delete(&s_prec);
@@ -552,7 +602,28 @@ new_ptr(void)
         if(g->sp >= 0) gel(st,g->sp) = (GEN) &(g->x);
       }
   }
+  ptrs[rp].ox = gen_0; /* nothing to unlock yet */
   return &ptrs[rp++];
+}
+
+/* keep the value alive while there is a pointer into it */
+static void
+lock_ptr(gp_pointer *g)
+{
+  BLOCK_SIGINT_START
+  g->ox = g->x; clone_lock(g->ox);
+  BLOCK_SIGINT_END
+}
+
+static void
+drop_ptrs(long n)
+{
+  while (rp > n)
+  {
+    BLOCK_SIGINT_START
+    rp--; clone_unlock_deep(ptrs[rp].ox);
+    BLOCK_SIGINT_END
+  }
 }
 
 void
@@ -868,9 +939,11 @@ ptr_proplock(gp_pointer *g, GEN C)
   g->x = C;
   if (isclone(g->x))
   {
+    BLOCK_SIGINT_START
     clone_unlock_deep(g->ox);
     g->ox = g->x;
     ++bl_refc(g->ox);
+    BLOCK_SIGINT_END
   }
 }
 
@@ -891,12 +964,14 @@ closure_eval(GEN C)
   if (PARI_stack_limit && PARI_STACK_TOP(stackelt) <= PARI_stack_limit)
     pari_err(e_MISC, "deep recursion");
 #endif
+  CHECK_CTRLC /* here too: code without instructions, as in for(i=a,b,) */
   t = trace_push(0, C);
   if (lg(C)==8)
   {
     GEN z=closure_get_frame(C);
     long l=lg(z)-1;
     pari_stack_alloc(&s_var,l);
+    BLOCK_SIGINT_START
     s_var.n+=l;
     nbmvar+=l;
     for(j=1;j<=l;j++)
@@ -904,6 +979,7 @@ closure_eval(GEN C)
       var[s_var.n-j].flag=PUSH_VAL;
       var[s_var.n-j].value=gel(z,j);
     }
+    BLOCK_SIGINT_END
   }
 
   for(pc=1;pc<loper;pc++)
@@ -962,7 +1038,7 @@ closure_eval(GEN C)
         g->vn=0;
         g->ep = (entree*) operand;
         g->x = checkvalueptr(g->ep);
-        g->ox = g->x; clone_lock(g->ox);
+        lock_ptr(g);
         g->sp = sp;
         gel(st,sp++) = (GEN)&(g->x);
         break;
@@ -973,7 +1049,7 @@ closure_eval(GEN C)
         g->vn=operand;
         g->ep=(entree *)0x1LL;
         g->x = (GEN) var[s_var.n+operand].value;
-        g->ox = g->x; clone_lock(g->ox);
+        lock_ptr(g);
         g->sp = sp;
         gel(st,sp++) = (GEN)&(g->x);
         break;
@@ -986,7 +1062,7 @@ closure_eval(GEN C)
         checkvalue(ep, chk_ERROR);
         g->sp = -1;
         g->x = copyvalue(ep);
-        g->ox = g->x; clone_lock(g->ox);
+        lock_ptr(g);
         g->vn=0;
         g->ep=NULL;
         C=&g->c;
@@ -1001,7 +1077,7 @@ closure_eval(GEN C)
         matcomp *C;
         g->sp = -1;
         g->x = copylex(operand);
-        g->ox = g->x; clone_lock(g->ox);
+        lock_ptr(g);
         g->vn=0;
         g->ep=NULL;
         C=&g->c;
@@ -1020,7 +1096,7 @@ closure_eval(GEN C)
     case OCendptr:
       for(j=0;j<operand;j++)
       {
-        gp_pointer *g = &ptrs[--rp];
+        gp_pointer *g = &ptrs[rp-1];
         if (g->ep)
         {
           if (g->vn)
@@ -1029,7 +1105,7 @@ closure_eval(GEN C)
             changevalue(g->ep, g->x);
         }
         else change_compo(&(g->c), g->x);
-        clone_unlock_deep(g->ox);
+        drop_ptrs(rp-1);
       }
       break;
     case OCstoredyn:
@@ -1044,9 +1120,9 @@ closure_eval(GEN C)
       break;
     case OCstoreptr:
       {
-        gp_pointer *g = &ptrs[--rp];
+        gp_pointer *g = &ptrs[rp-1];
         change_compo(&(g->c), gel(st,--sp));
-        clone_unlock_deep(g->ox);
+        drop_ptrs(rp-1);
         break;
       }
     case OCstackgen:
@@ -1087,10 +1163,13 @@ closure_eval(GEN C)
       GEN v = gel(st,sp-1);
       if (isclone(v))
       {
-        long n = pari_stack_new(&s_locks);
+        long n;
+        BLOCK_SIGINT_START
+        n = pari_stack_new(&s_locks);
         locks[n] = v;
         nblock++;
         ++bl_refc(v);
+        BLOCK_SIGINT_END
       }
       break;
     }
@@ -1318,10 +1397,12 @@ closure_eval(GEN C)
         long n;
         entree *ep = (entree *)operand;
         checkvalue(ep, chk_NOCREATE);
+        BLOCK_SIGINT_START
         n = pari_stack_new(&s_lvars);
         lvars[n] = ep;
         nblvar++;
         pushvalue(ep,gel(st,--sp));
+        BLOCK_SIGINT_END
         break;
       }
     case OClocalvar0:
@@ -1329,10 +1410,12 @@ closure_eval(GEN C)
         long n;
         entree *ep = (entree *)operand;
         checkvalue(ep, chk_NOCREATE);
+        BLOCK_SIGINT_START
         n = pari_stack_new(&s_lvars);
         lvars[n] = ep;
         nblvar++;
         zerovalue(ep);
+        BLOCK_SIGINT_END
         break;
       }
     case OCexportvar:
@@ -1463,12 +1546,14 @@ closure_eval(GEN C)
       if (operand>0) nbmvar+=operand;
       else operand=-operand;
       pari_stack_alloc(&s_var,operand);
+      BLOCK_SIGINT_START
       s_var.n+=operand;
       for(j=1;j<=operand;j++)
       {
         var[s_var.n-j].flag=PUSH_VAL;
         var[s_var.n-j].value=gen_0;
       }
+      BLOCK_SIGINT_END
       break;
     case OCsaveframe:
       {
@@ -1512,6 +1597,7 @@ closure_eval(GEN C)
     }
     case OCgetargs:
       pari_stack_alloc(&s_var,operand);
+      BLOCK_SIGINT_START
       s_var.n+=operand;
       nbmvar+=operand;
       sp-=operand;
@@ -1525,6 +1611,7 @@ closure_eval(GEN C)
           var[s_var.n+j-operand].value=gen_0;
         }
       }
+      BLOCK_SIGINT_END
       break;
     case OCcheckuserargs:
       for (j=0; j<operand; j++)
@@ -1597,16 +1684,14 @@ closure_eval(GEN C)
   {
 endeval:
     sp = saved_sp;
-    for(  ; rp>saved_rp ;  )
-    {
-      gp_pointer *g = &ptrs[--rp];
-      clone_unlock_deep(g->ox);
-    }
+    drop_ptrs(saved_rp);
   }
   s_prec.n = saved_prec;
+  BLOCK_SIGINT_START
   s_trace.n--;
   restore_vars(nbmvar, nblvar, nblock);
   clone_unlock(C);
+  BLOCK_SIGINT_END
 }
 
 GEN
@@ -1647,7 +1732,7 @@ evalstate_restore(struct pari_evalstate *state)
   set_avma(state->avma);
   mtstate_restore(&state->mt);
   sp = state->sp;
-  rp = state->rp;
+  drop_ptrs(state->rp);
   s_prec.n = state->prec;
   restore_vars(s_var.n-state->var, s_lvars.n-state->lvars,
                s_locks.n-state->locks);
@@ -1668,8 +1753,9 @@ void
 evalstate_reset(void)
 {
   mtstate_reset();
+  drop_ptrs(0);
   restore_vars(s_var.n, s_lvars.n, s_locks.n);
-  sp = rp = dbg_level = s_trace.n = 0;
+  sp = dbg_level = s_trace.n = 0;
   reset_break();
   compilestate_reset();
   parsestate_reset();

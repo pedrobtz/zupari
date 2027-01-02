@@ -34,8 +34,9 @@ PARI is vendored and compiles on all platforms. `pari()` evaluates GP text and
 returns a handle, which prints, converts to R values and works with R's
 operators. `pari_call()` calls any GP function by name, 21 common ones have a
 function of their own, and `as.pari()` and `pari_real()` convert R values.
-`pari_options()` sets the stack and the precision. Nothing interrupts a computation
-yet. The roadmap in [`.agents/roadmap.md`](.agents/roadmap.md) takes
+`pari_options()` sets the stack and the precision. Ctrl-C stops a computation. Handles
+survive a fork, and raise an error after they are saved or the package is unloaded. The
+roadmap in [`.agents/roadmap.md`](.agents/roadmap.md) takes
 it to v0.1.0.
 
 ## Versions and dependents
@@ -78,6 +79,7 @@ The native layer is C in three parts that do not mix:
 - `src/bridge.c`: the one caller of PARI. It includes PARI's headers and no R
   header. `src/bridge.h` is its interface in plain C types, without `long`,
   which PARI redefines on Windows x64.
+  `src/ticker.c` is its timer, and has neither.
 - `src/init.c`, `src/gen.c`: the `.Call` routines. They include R's headers
   and `bridge.h`, and no PARI header. Each returns `list(value, error)`, and
   `reply()` in `R/errors.R` raises the error, so nothing in C jumps.
@@ -95,6 +97,13 @@ numbers, and `arg_value()` in the bridge builds it on PARI's stack.
 A call by name goes through `zp_call()`. It reads the argument codes of PARI's own table
 (`entree`), checks the arguments against them, and lets PARI make and run the closure.
 Each `pari_*()` function in `R/functions.R` is one line of `call_pari()`.
+
+Interrupts work in one of two ways. On Unix PARI's `SIGINT` handler is in place for
+the length of an entry and jumps to `zp_run()`. On Windows a ticker sets a flag, PARI
+looks at it (`CHECK_CTRLC`, patch 0021), and the bridge asks R. Compile with
+`-DPARI_POLL_INTERRUPTS` to get the second way on Unix; `platform.sh` runs the
+selftest that way. A loop of PARI that neither allocates nor runs GP code needs its
+own `CHECK_CTRLC`.
 
 `src/Makevars.in` and `src/Makevars.win` list the vendored objects and are
 written by the import script from the templates in `tools/vendor/`. `configure`
@@ -115,6 +124,11 @@ embedding PARI, and each one needs a test.
   the heap before the stack is reset. Otherwise handles point at reused memory.
 - **R's `SIGINT` handler comes back on every exit**, errors included. PARI's
   handler is installed only for the duration of a call.
+- **`malloc()` and jumps do not mix.** An interrupt can leave any statement of the
+  bridge's that runs inside `zp_run()`. What allocates or changes a list there is
+  inside `BLOCK_SIGINT_START` and `BLOCK_SIGINT_END`.
+- **No finalizer outlives the library.** `R_unload_zupari()` runs those that are left.
+  A handle knows its start of PARI, and is refused (`ZP_STALE`) after another.
 - **A handle exists before its value.** `gen.c` makes the external pointer and its
   finalizer first, then asks PARI, so a failed R allocation leaks no clone.
 - **PARI gets the room that is left on R's C stack,** from `Cstack_info()`, at

@@ -1,10 +1,14 @@
 /* The .Call routines. R's headers and no PARI header: see bridge.h.
  *
- * No R function is called between the start of an entry into PARI and its end.
- * What R must allocate for a result is allocated before the entry. */
+ * No R function is called between the start of an entry into PARI and its end,
+ * but for wants_to_stop(). What R must allocate for a result is allocated before
+ * the entry. */
 #define R_NO_REMAP
 #include <R.h>
 #include <Rinternals.h>
+
+#include <signal.h>
+#include <stdlib.h>
 
 #include "bridge.h"
 #include "zupari.h"
@@ -30,6 +34,169 @@ static void set_error(SEXP reply, const char *class, const char *message)
     SET_STRING_ELT(error, 1, Rf_mkCharCE(message, CE_UTF8));
 }
 
+/****************************** handles ***********************************/
+
+/* What the external pointer of a handle points to. The list has one for every
+ * handle whose finalizer has not run. */
+typedef struct owner {
+    void *value; /* the bridge's, or NULL */
+    SEXP weak;   /* the weak reference that carries the finalizer */
+    struct owner *prev, *next;
+} owner;
+static owner *owners = NULL;
+
+static void finalize(SEXP handle)
+{
+    owner *o = (owner *) R_ExternalPtrAddr(handle);
+    R_ClearExternalPtr(handle);
+    if (!o) return;
+    if (o->prev) o->prev->next = o->next;
+    else owners = o->next;
+    if (o->next) o->next->prev = o->prev;
+    zp_free(o->value);
+    free(o);
+}
+
+/* Empty every handle and stop PARI. Afterwards R has no finalizer of ours left to
+ * run, so the code of this library can go. 0: PARI is running, and nothing was
+ * done. */
+int zupari_release_all(void)
+{
+    if (!zp_stop()) return 0;
+    while (owners) R_RunWeakRefFinalizer(owners->weak);
+    return 1;
+}
+
+SEXP zupari_stop(void)
+{
+    return Rf_ScalarLogical(zupari_release_all());
+}
+
+static SEXP handle_tag(void)
+{
+    return Rf_install("zupari_gen");
+}
+
+/* A handle that is owned before there is anything to own. The weak reference does
+ * what R_RegisterCFinalizerEx() does, and can also be run early. */
+static SEXP new_handle(void)
+{
+    SEXP class, weak, handle = PROTECT(
+        R_MakeExternalPtr(NULL, handle_tag(), R_NilValue));
+    owner *o;
+    weak = R_MakeWeakRefC(handle, R_NilValue, finalize, TRUE);
+    R_SetExternalPtrProtected(handle, weak);
+    o = (owner *) malloc(sizeof(*o));
+    if (!o) {
+        R_RunWeakRefFinalizer(weak);
+        Rf_error("cannot allocate memory for a handle");
+    }
+    o->value = NULL;
+    o->weak = weak;
+    o->prev = NULL;
+    o->next = owners;
+    if (owners) owners->prev = o;
+    owners = o;
+    R_SetExternalPtrAddr(handle, o);
+    class = PROTECT(Rf_mkString("zupari_gen"));
+    Rf_setAttrib(handle, R_ClassSymbol, class);
+    UNPROTECT(2);
+    return handle;
+}
+
+static void set_value(SEXP handle, void *value)
+{
+    ((owner *) R_ExternalPtrAddr(handle))->value = value;
+}
+
+/* The value of a handle, or NULL if it has none that can be used: one that R has
+ * loaded from a file has no address, and a stop of PARI empties them all. */
+static void *handle_value(SEXP handle)
+{
+    void *value = NULL;
+    if (TYPEOF(handle) == EXTPTRSXP && R_ExternalPtrTag(handle) == handle_tag()
+        && R_ExternalPtrAddr(handle))
+        value = ((owner *) R_ExternalPtrAddr(handle))->value;
+    return zp_is_live(value) ? value : NULL;
+}
+
+static void set_handle_error(SEXP reply)
+{
+    set_error(reply, "zupari_handle_error",
+              "this handle holds no PARI value. Values are lost by saveRDS(), in a "
+              "saved workspace and when zupari is unloaded: convert them first, "
+              "as as.character() does");
+}
+
+/*************************** interrupts ***********************************/
+
+#ifdef PARI_POLL_INTERRUPTS
+/* R alone knows how its front end reports an interrupt on Windows, so the user's
+ * wish is found out by R's own check, and what it raises is kept here until the
+ * computation is over: an interrupt, or the error of setTimeLimit(). */
+static SEXP kept = NULL; /* a cell R holds for good; NULL before the first use */
+
+static SEXP check(void *none)
+{
+    (void) none;
+    R_CheckUserInterrupt();
+    return R_NilValue;
+}
+
+static SEXP keep_condition(SEXP condition, void *stop)
+{
+    *(int *) stop = 1;
+    SETCAR(kept, condition);
+    return R_NilValue;
+}
+
+static void check_and_keep(void *stop)
+{
+    SEXP classes = PROTECT(Rf_allocVector(STRSXP, 2));
+    SET_STRING_ELT(classes, 0, Rf_mkChar("interrupt"));
+    SET_STRING_ELT(classes, 1, Rf_mkChar("error"));
+    R_tryCatch(check, NULL, classes, keep_condition, stop, NULL, NULL);
+    UNPROTECT(1);
+}
+
+/* The one call of R while PARI frames are live. R_ToplevelExec() lets no jump
+ * out of it, so PARI's frames stay as they are. */
+static int wants_to_stop(void)
+{
+    int stop = 0;
+    return !R_ToplevelExec(check_and_keep, &stop) || stop;
+}
+#endif
+
+void zupari_init_interrupts(void)
+{
+#ifdef PARI_POLL_INTERRUPTS
+    if (!kept) {
+        kept = Rf_cons(R_NilValue, R_NilValue);
+        R_PreserveObject(kept);
+    }
+    zp_on_poll(wants_to_stop);
+#endif
+}
+
+/* After a computation that was interrupted. Where the signal came to PARI, send
+ * it again, to R this time: what follows is R's own interrupt, and this does not
+ * return, unless R has interrupts suspended or a handler resumes. Where R was
+ * asked, return what it raised. */
+SEXP zupari_interrupt(void)
+{
+#ifdef PARI_POLL_INTERRUPTS
+    SEXP condition = PROTECT(CAR(kept));
+    SETCAR(kept, R_NilValue);
+    UNPROTECT(1);
+    return condition;
+#else
+    raise(SIGINT);
+    R_CheckUserInterrupt();
+    return R_NilValue;
+#endif
+}
+
 /* Report how an entry ended, before anything else enters PARI. */
 static void finish(SEXP reply, zp_status status)
 {
@@ -46,8 +213,15 @@ static void finish(SEXP reply, zp_status status)
                   "the PARI stack was resized, and PARI abandons the code that "
                   "does it: use pari_options() instead");
         break;
-    case ZP_BUSY:
+    case ZP_INTERRUPTED: /* R/errors.R raises the interrupt */
+        set_error(reply, "zupari_interrupt_error",
+                  "the computation was interrupted, and its result is lost");
+        break;
+    case ZP_BUSY: /* what is printed so far is the running entry's */
         set_error(reply, "zupari_busy_error", "PARI is running already");
+        return;
+    case ZP_STALE:
+        set_handle_error(reply);
         break;
     case ZP_NO_VALUE:
         set_error(reply, "zupari_argument_error",
@@ -66,38 +240,18 @@ static void finish(SEXP reply, zp_status status)
     print_output();
 }
 
-/* Cstack_info() of the caller: its size and how much is in use. NA is
+/* Called right before an entry. An interrupt that R has noted and not acted upon
+ * yet would wait for the end of the computation, so it is raised now.
+ *
+ * `info` is Cstack_info() of the caller: its size and how much is in use. NA is
  * unknown. A frame or two more are in use here, which bridge.c has margin
  * for. */
-static void set_c_stack(SEXP info)
+static void prepare(SEXP info)
 {
     const int *x = INTEGER(info);
+    R_CheckUserInterrupt();
     if (x[0] == NA_INTEGER || x[1] == NA_INTEGER) zp_c_stack(0);
     else zp_c_stack(x[0] > x[1] ? (size_t)(x[0] - x[1]) : 1);
-}
-
-static void finalize(SEXP handle)
-{
-    void *value = R_ExternalPtrAddr(handle);
-    R_ClearExternalPtr(handle);
-    zp_free(value);
-}
-
-static SEXP handle_tag(void)
-{
-    return Rf_install("zupari_gen");
-}
-
-/* A handle that is owned before there is anything to own. */
-static SEXP new_handle(void)
-{
-    SEXP class, handle = PROTECT(
-        R_MakeExternalPtr(NULL, handle_tag(), R_NilValue));
-    R_RegisterCFinalizerEx(handle, finalize, TRUE);
-    class = PROTECT(Rf_mkString("zupari_gen"));
-    Rf_setAttrib(handle, R_ClassSymbol, class);
-    UNPROTECT(2);
-    return handle;
 }
 
 SEXP zupari_eval(SEXP text, SEXP c_stack)
@@ -109,11 +263,11 @@ SEXP zupari_eval(SEXP text, SEXP c_stack)
     zp_status status = zp_start(0, 0);
 
     if (status == ZP_OK) {
-        set_c_stack(c_stack);
+        prepare(c_stack);
         status = zp_eval(code, &value);
     }
     if (value) {
-        R_SetExternalPtrAddr(handle, value);
+        set_value(handle, value);
         SET_VECTOR_ELT(reply, 0, handle);
     }
     finish(reply, status);
@@ -121,19 +275,14 @@ SEXP zupari_eval(SEXP text, SEXP c_stack)
     return reply;
 }
 
-/* What a handle points to, or NULL if it is not one that can be used. */
-static void *handle_value(SEXP handle)
+/* The handle itself, for what uses no value of it: as.pari(x) and +x. */
+SEXP zupari_check(SEXP handle)
 {
-    if (TYPEOF(handle) == EXTPTRSXP && R_ExternalPtrTag(handle) == handle_tag())
-        return R_ExternalPtrAddr(handle);
-    return NULL;
-}
-
-static void set_handle_error(SEXP reply)
-{
-    set_error(reply, "zupari_handle_error",
-              "this handle holds no PARI value: it is not one that was made in "
-              "this session");
+    SEXP reply = PROTECT(Rf_allocVector(VECSXP, 2));
+    if (handle_value(handle)) SET_VECTOR_ELT(reply, 0, handle);
+    else set_handle_error(reply);
+    UNPROTECT(1);
+    return reply;
 }
 
 SEXP zupari_text(SEXP handle, SEXP c_stack)
@@ -146,7 +295,7 @@ SEXP zupari_text(SEXP handle, SEXP c_stack)
     } else {
         const char *s;
         zp_status status;
-        set_c_stack(c_stack);
+        prepare(c_stack);
         status = zp_text(value, &s);
         if (status == ZP_OK) SET_VECTOR_ELT(reply, 0, utf8(s));
         finish(reply, status);
@@ -224,11 +373,11 @@ SEXP zupari_value(SEXP x, SEXP digits, SEXP c_stack)
     } else {
         zp_status status = zp_start(0, 0);
         if (status == ZP_OK) {
-            set_c_stack(c_stack);
+            prepare(c_stack);
             status = zp_value(&arg, &value);
         }
         if (value) {
-            R_SetExternalPtrAddr(handle, value);
+            set_value(handle, value);
             SET_VECTOR_ELT(reply, 0, handle);
         }
         finish(reply, status);
@@ -252,12 +401,12 @@ SEXP zupari_operate(SEXP op, SEXP args, SEXP c_stack)
     } else {
         zp_status status = zp_start(0, 0);
         if (status == ZP_OK) {
-            set_c_stack(c_stack);
+            prepare(c_stack);
             status = zp_operate(CHAR(STRING_ELT(op, 0)), arg, n, &value,
                                 &answer);
         }
         if (value) {
-            R_SetExternalPtrAddr(handle, value);
+            set_value(handle, value);
             SET_VECTOR_ELT(reply, 0, handle);
         } else if (status == ZP_OK) {
             SET_VECTOR_ELT(reply, 0, Rf_ScalarLogical(answer));
@@ -286,11 +435,11 @@ SEXP zupari_call(SEXP name, SEXP args, SEXP c_stack)
     } else {
         zp_status status = zp_start(0, 0);
         if (status == ZP_OK) {
-            set_c_stack(c_stack);
+            prepare(c_stack);
             status = zp_call(CHAR(STRING_ELT(name, 0)), arg, n, &value);
         }
         if (value) {
-            R_SetExternalPtrAddr(handle, value);
+            set_value(handle, value);
             SET_VECTOR_ELT(reply, 0, handle);
         }
         finish(reply, status);
@@ -339,10 +488,10 @@ SEXP zupari_elements(SEXP handle, SEXP c_stack)
         zp_status status;
         for (i = 0; i < n; i++)
             SET_VECTOR_ELT(list, (R_xlen_t) i, new_handle());
-        set_c_stack(c_stack);
+        prepare(c_stack);
         status = zp_elements(value, items, n);
         for (i = 0; i < n; i++)
-            R_SetExternalPtrAddr(VECTOR_ELT(list, (R_xlen_t) i), items[i]);
+            set_value(VECTOR_ELT(list, (R_xlen_t) i), items[i]);
         if (status == ZP_OK) SET_VECTOR_ELT(reply, 0, list);
         finish(reply, status);
         UNPROTECT(1);
@@ -386,7 +535,7 @@ SEXP zupari_numbers(SEXP handle, SEXP as_integer, SEXP c_stack)
             shape.form == ZP_MATRIX
                 ? Rf_allocMatrix(type, (int) shape.rows, (int) shape.cols)
                 : Rf_allocVector(type, (R_xlen_t) shape.n));
-        set_c_stack(c_stack);
+        prepare(c_stack);
         status = integer ? zp_numbers(value, NULL, INTEGER(x), &at)
                          : zp_numbers(value, REAL(x), NULL, &at);
         if (status == ZP_OK) SET_VECTOR_ELT(reply, 0, x);

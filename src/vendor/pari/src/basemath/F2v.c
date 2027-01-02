@@ -399,6 +399,7 @@ F2m_ker_sp(GEN x, long deplin)
   for (k=1; k<=n; k++)
   {
     GEN xk = gel(x,k);
+    CHECK_CTRLC
     j = F2v_find_nonzero(xk, c, m);
     if (j>m)
     {

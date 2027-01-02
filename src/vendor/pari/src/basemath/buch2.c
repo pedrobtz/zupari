@@ -139,14 +139,14 @@ delete_cache(RELCACHE_t *M)
     gunclone(rel->R);
     if (rel->m) gunclone(rel->m);
   }
-  pari_free((void*)M->base); M->base = NULL;
+  pari_scratch_free((void*)M->base); M->base = NULL;
 }
 
 static void
 delete_FB(FB_t *F)
 {
   subFB_t *s, *sold;
-  for (s = F->allsubFB; s; s = sold) { sold = s->old; pari_free(s); }
+  for (s = F->allsubFB; s; s = sold) { sold = s->old; pari_scratch_free(s); }
   gunclone(F->minidx);
   gunclone(F->idealperm);
 }
@@ -156,11 +156,11 @@ reallocate(RELCACHE_t *M, long len)
 {
   M->len = len;
   if (!M->base)
-    M->base = (REL_t*)pari_malloc((len+1) * sizeof(REL_t));
+    M->base = (REL_t*)pari_scratch_malloc((len+1) * sizeof(REL_t));
   else
   {
     size_t l = M->last - M->base, c = M->chk - M->base, e = M->end - M->base;
-    pari_realloc_ip((void**)&M->base, (len+1) * sizeof(REL_t));
+    pari_scratch_realloc_ip((void**)&M->base, (len+1) * sizeof(REL_t));
     M->last = M->base + l;
     M->chk  = M->base + c;
     M->end  = M->base + e;
@@ -183,7 +183,7 @@ static void
 assign_subFB(FB_t *F, GEN yes, long iyes)
 {
   long i, lv = sizeof(subFB_t) + iyes*sizeof(long); /* for struct + GEN */
-  subFB_t *s = (subFB_t *)pari_malloc(lv);
+  subFB_t *s = (subFB_t *)pari_scratch_malloc(lv);
   s->subFB = (GEN)&s[1];
   s->old = F->allsubFB; F->allsubFB = s;
   for (i = 0; i < iyes; i++) s->subFB[i] = yes[i];
@@ -360,7 +360,7 @@ init_GRHcheck(GRHcheck_t *S, long N, long R1, double LOGD)
   S->cN = R1*c2 + N*c1;
   S->cD = LOGD - N*c3 - R1*M_PI/2;
   S->maxprimes = 16000; /* sufficient for LIMC=176081*/
-  S->primes = (GRHprime_t*)pari_malloc(S->maxprimes*sizeof(*S->primes));
+  S->primes = (GRHprime_t*)pari_scratch_malloc(S->maxprimes*sizeof(*S->primes));
   S->nprimes = 0;
   S->limp = 0;
   u_forprime_init(&S->P, 2, ULONG_MAX);
@@ -375,7 +375,7 @@ free_GRHcheck(GRHcheck_t *S)
     GRHprime_t *pr;
     for (pr = S->primes, i = S->nprimes; i > 0; pr++, i--) gunclone(pr->dec);
   }
-  pari_free(S->primes);
+  pari_scratch_free(S->primes);
 }
 
 int
@@ -3968,7 +3968,8 @@ static long
 small_norm_prec(long N, double LOGD, long LIMCMAX)
 {
   double a = N/2. * ((N-1)/2.*log(4./3) - log((double)N));
-  double b = 2*log((double)LIMCMAX) + LOGD/2;
+  /* LIMCMAX is 0 for discriminant 1 */
+  double b = 2*log((double)maxss(LIMCMAX, 1)) + LOGD/2;
   return BITS_IN_LONG + (a + b) / M_LN2;
 }
 

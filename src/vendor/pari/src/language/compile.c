@@ -162,6 +162,30 @@ getcodepos(struct codepos *pos)
   offset=s_data.n-1;
 }
 
+/* a computation that is abandoned leaves what it was compiling */
+static void
+drop_data(long n)
+{
+  while (s_data.n > n)
+  {
+    BLOCK_SIGINT_START
+    s_data.n--;
+    if (data[s_data.n]) gunclone(data[s_data.n]);
+    BLOCK_SIGINT_END
+  }
+}
+static void
+drop_frames(long n)
+{
+  while (s_frame.n > n)
+  {
+    BLOCK_SIGINT_START
+    s_frame.n--;
+    if (frames[s_frame.n].frame) gunclone(frames[s_frame.n].frame);
+    BLOCK_SIGINT_END
+  }
+}
+
 void
 compilestate_reset(void)
 {
@@ -169,9 +193,9 @@ compilestate_reset(void)
   s_operand.n=0;
   s_accesslex.n=0;
   s_dbginfo.n=0;
-  s_data.n=0;
+  drop_data(0);
   s_lvar.n=0;
-  s_frame.n=0;
+  drop_frames(0);
   offset=-1;
   nblex=0;
   dbgstart=NULL;
@@ -198,17 +222,24 @@ compilestate_restore(struct pari_compilestate *comp)
   s_opcode.n=comp->opcode;
   s_operand.n=comp->operand;
   s_accesslex.n=comp->accesslex;
-  s_data.n=comp->data;
+  drop_data(comp->data);
   offset=comp->offset;
   nblex=comp->nblex;
   s_lvar.n=comp->localvars;
   dbgstart=comp->dbgstart;
   s_dbginfo.n=comp->dbginfo;
-  s_frame.n=comp->frames;
+  drop_frames(comp->frames);
 }
 
 static GEN
-gcopyunclone(GEN x) { GEN y = gcopy(x); gunclone(x); return y; }
+take(GEN *x)
+{
+  GEN y = gcopy(*x);
+  BLOCK_SIGINT_START
+  gunclone(*x); *x = NULL;
+  BLOCK_SIGINT_END
+  return y;
+}
 
 static void
 access_push(long x)
@@ -283,7 +314,7 @@ getfunction(const struct codepos *pos, long arity, long nbmvar, GEN text,
     set_avma(av);
   }
   for (i = 1; i < ldat; i++)
-    if (data[i+pos->data-1]) gel(dat,i) = gcopyunclone(data[i+pos->data-1]);
+    if (data[i+pos->data-1]) gel(dat,i) = take(&data[i+pos->data-1]);
   s_data.n = pos->data;
   while (s_lvar.n > pos->localvars && !localvars[s_lvar.n-1].inl)
   {
@@ -294,7 +325,7 @@ getfunction(const struct codepos *pos, long arity, long nbmvar, GEN text,
   {
     long j = i+pos->frames-1;
     frpc[i] = frames[j].pc - pos->opcode+1;
-    gel(fram, i) = gcopyunclone(frames[j].frame);
+    gel(fram, i) = take(&frames[j].frame);
   }
   s_frame.n = pos->frames;
   offset = pos->offset;
@@ -346,8 +377,12 @@ op_insert_loc(long k, op_code o, long x, const char *loc)
 static long
 data_push(GEN x)
 {
-  long n=pari_stack_new(&s_data);
-  data[n] = x?gclone(x):x;
+  long n;
+  BLOCK_SIGINT_START
+  n = pari_stack_new(&s_data);
+  data[n] = NULL; /* the copy can fail */
+  if (x) data[n] = gclone(x);
+  BLOCK_SIGINT_END
   return n-offset;
 }
 
@@ -364,9 +399,13 @@ var_push(entree *ep, Ltype type)
 static void
 frame_push(GEN x)
 {
-  long n=pari_stack_new(&s_frame);
+  long n;
+  BLOCK_SIGINT_START
+  n = pari_stack_new(&s_frame);
   frames[n].pc = s_opcode.n-1;
+  frames[n].frame = NULL;
   frames[n].frame = gclone(x);
+  BLOCK_SIGINT_END
 }
 
 static GEN

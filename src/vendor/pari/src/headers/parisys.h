@@ -60,12 +60,19 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA. */
 #endif
 
 #if defined(_WIN32) || defined(__CYGWIN32__)
+#  ifndef PARI_POLL_INTERRUPTS
+#    define PARI_POLL_INTERRUPTS /* elsewhere: to test that code */
+#  endif
+#endif
+#ifdef PARI_POLL_INTERRUPTS
 /* ANSI C does not allow to longjmp() out of a signal handler, in particular,
  * the SIGINT handler. On Win32, the handler is executed in another thread, and
  * longjmp'ing into another thread's stack will utterly confuse the system.
- * Instead, we check whether win32ctrlc is set in new_chunk(). */
+ * Instead, we check whether win32ctrlc is set in new_chunk(), and in loops
+ * that run for long without it. */
 BEGINEXTERN
-  extern int win32ctrlc, win32alrm;
+  extern volatile int win32ctrlc;
+  extern int win32alrm;
   void dowin32ctrlc(void);
 ENDEXTERN
 #define CHECK_CTRLC if (win32ctrlc) dowin32ctrlc();

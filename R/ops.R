@@ -72,7 +72,7 @@ Ops.zupari_gen <- function(e1, e2) {
   }
   args <- if (missing(e2)) list(e1) else list(e1, e2)
   if (name == "+" && length(args) == 1L) {
-    return(e1)
+    return(reply(.Call(zupari_check, e1), call))
   }
   operate(name, args, call)
 }

@@ -34,7 +34,7 @@ jobs:
       profile: auto
       env: |
         MAKEFLAGS=-j4
-      pr-timeout-minutes: 45
+      pr-timeout-minutes: 60
 
   lto:
     if: github.event_name != 'pull_request' || github.event.label.name == 'full-ci'

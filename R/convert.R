@@ -39,7 +39,7 @@ as.pari <- function(x) {
   call <- sys.call()
   x <- check_value(x, call)
   if (inherits(x, "zupari_gen")) {
-    return(x)
+    return(reply(.Call(zupari_check, x), call))
   }
   reply(.Call(zupari_value, x, 0L, Cstack_info()), call)
 }

@@ -1,0 +1,254 @@
+Leave no memory behind when a computation is abandoned.
+
+An error or an interrupt jumps over the code that frees memory from malloc(). The
+garbage collector copies what it keeps into such memory, as much as PARI's stack
+holds, and bnfinit() and quadclassunit() keep tables in it, 400 KB at least. An
+interrupt lost it for good. Such memory is now in a list, and the host frees what is
+left of it at the end of each entry.
+
+Clones that bnfinit() makes for itself are still lost: PARI cannot tell them from
+those it keeps.
+
+Found by LeakSanitizer. Test: selftest "interrupt: at any moment", under
+LeakSanitizer in platform.sh.
+
+--- a/src/basemath/buch1.c
++++ b/src/basemath/buch1.c
+@@ -272,7 +272,7 @@ largeprime(struct buch_quad *B, long q, GEN ex, long np, long nrho)
+   {
+     if (!pt)
+     {
+-      pt = (long*) pari_malloc((l+3) * sizeof(long));
++      pt = (long*) pari_scratch_malloc((l+3) * sizeof(long));
+       *pt++ = nrho; /* nrho = pt[-3] */
+       *pt++ = np;   /* np   = pt[-2] */
+       *pt++ = q;    /* q    = pt[-1] */
+@@ -295,7 +295,7 @@ clearhash(long **hash)
+   for (i=0; i<HASHT; i++) {
+     for (pt = hash[i]; pt; ) {
+       void *z = (void*)(pt - 3);
+-      pt = (long*) pt[0]; pari_free(z);
++      pt = (long*) pt[0]; pari_scratch_free(z);
+     }
+     hash[i] = NULL;
+   }
+@@ -311,7 +311,7 @@ GRH_ensure(GRHcheck_t *S, long nb)
+   if (S->maxprimes <= nb)
+   {
+     do S->maxprimes *= 2; while (S->maxprimes <= nb);
+-    pari_realloc_ip((void**)&S->primes, S->maxprimes*sizeof(*S->primes));
++    pari_scratch_realloc_ip((void**)&S->primes, S->maxprimes*sizeof(*S->primes));
+   }
+ }
+ /* cache data for all primes up to the LIM */
+--- a/src/basemath/buch2.c
++++ b/src/basemath/buch2.c
+@@ -139,14 +139,14 @@ delete_cache(RELCACHE_t *M)
+     gunclone(rel->R);
+     if (rel->m) gunclone(rel->m);
+   }
+-  pari_free((void*)M->base); M->base = NULL;
++  pari_scratch_free((void*)M->base); M->base = NULL;
+ }
+ 
+ static void
+ delete_FB(FB_t *F)
+ {
+   subFB_t *s, *sold;
+-  for (s = F->allsubFB; s; s = sold) { sold = s->old; pari_free(s); }
++  for (s = F->allsubFB; s; s = sold) { sold = s->old; pari_scratch_free(s); }
+   gunclone(F->minidx);
+   gunclone(F->idealperm);
+ }
+@@ -156,11 +156,11 @@ reallocate(RELCACHE_t *M, long len)
+ {
+   M->len = len;
+   if (!M->base)
+-    M->base = (REL_t*)pari_malloc((len+1) * sizeof(REL_t));
++    M->base = (REL_t*)pari_scratch_malloc((len+1) * sizeof(REL_t));
+   else
+   {
+     size_t l = M->last - M->base, c = M->chk - M->base, e = M->end - M->base;
+-    pari_realloc_ip((void**)&M->base, (len+1) * sizeof(REL_t));
++    pari_scratch_realloc_ip((void**)&M->base, (len+1) * sizeof(REL_t));
+     M->last = M->base + l;
+     M->chk  = M->base + c;
+     M->end  = M->base + e;
+@@ -183,7 +183,7 @@ static void
+ assign_subFB(FB_t *F, GEN yes, long iyes)
+ {
+   long i, lv = sizeof(subFB_t) + iyes*sizeof(long); /* for struct + GEN */
+-  subFB_t *s = (subFB_t *)pari_malloc(lv);
++  subFB_t *s = (subFB_t *)pari_scratch_malloc(lv);
+   s->subFB = (GEN)&s[1];
+   s->old = F->allsubFB; F->allsubFB = s;
+   for (i = 0; i < iyes; i++) s->subFB[i] = yes[i];
+@@ -360,7 +360,7 @@ init_GRHcheck(GRHcheck_t *S, long N, long R1, double LOGD)
+   S->cN = R1*c2 + N*c1;
+   S->cD = LOGD - N*c3 - R1*M_PI/2;
+   S->maxprimes = 16000; /* sufficient for LIMC=176081*/
+-  S->primes = (GRHprime_t*)pari_malloc(S->maxprimes*sizeof(*S->primes));
++  S->primes = (GRHprime_t*)pari_scratch_malloc(S->maxprimes*sizeof(*S->primes));
+   S->nprimes = 0;
+   S->limp = 0;
+   u_forprime_init(&S->P, 2, ULONG_MAX);
+@@ -375,7 +375,7 @@ free_GRHcheck(GRHcheck_t *S)
+     GRHprime_t *pr;
+     for (pr = S->primes, i = S->nprimes; i > 0; pr++, i--) gunclone(pr->dec);
+   }
+-  pari_free(S->primes);
++  pari_scratch_free(S->primes);
+ }
+ 
+ int
+--- a/src/headers/paridecl.h
++++ b/src/headers/paridecl.h
+@@ -6794,6 +6794,10 @@ INLINE void*  pari_calloc(size_t size);
+ INLINE void*  pari_malloc(size_t bytes);
+ INLINE void*  pari_realloc(void *pointer,size_t size);
+ INLINE void   pari_realloc_ip(void **pointer,size_t size);
++void   pari_scratch_free(void *pointer);
++void*  pari_scratch_malloc(size_t size);
++void   pari_scratch_realloc_ip(void **pointer,size_t size);
++void   pari_scratch_release(void);
+ INLINE GEN    perm_conj(GEN s, GEN t);
+ INLINE GEN    perm_inv(GEN x);
+ INLINE GEN    perm_mul(GEN s, GEN t);
+--- a/src/headers/pariinl.h
++++ b/src/headers/pariinl.h
+@@ -1351,11 +1351,11 @@ gc_all(pari_sp av, int n, ...)
+   }
+   else
+   {
+-    GEN z, **v = (GEN**)pari_malloc(n*sizeof(GEN*));
++    GEN z, **v = (GEN**)pari_scratch_malloc(n*sizeof(GEN*));
+     for (i=0; i<n; i++) { v[i] = va_arg(a,GEN*); *v[i] = (GEN)copy_bin(*v[i]); }
+     set_avma(av);
+     for (i=0; i<n; i++) *v[i] = bin_copy((GENbin*)*v[i]);
+-    z = *v[0]; pari_free(v); va_end(a); return z;
++    z = *v[0]; pari_scratch_free(v); va_end(a); return z;
+   }
+ }
+ 
+@@ -1375,13 +1375,13 @@ bin_copy(GENbin *p)
+   GEN x, y, base;
+   long dx, len;
+ 
+-  x   = p->x; if (!x) { pari_free(p); return gen_0; }
++  x   = p->x; if (!x) { pari_scratch_free(p); return gen_0; }
+   len = p->len;
+   base= p->base; dx = x - base;
+   y = (GEN)memcpy((void*)new_chunk(len), (void*)GENbinbase(p), len*sizeof(long));
+   y += dx;
+   p->rebase(y, ((ulong)y-(ulong)x));
+-  pari_free(p); return y;
++  pari_scratch_free(p); return y;
+ }
+ 
+ INLINE GEN
+--- a/src/language/es.c
++++ b/src/language/es.c
+@@ -4264,7 +4264,7 @@ wrGEN(GEN x, FILE *f)
+     wr_long((long)p->base,f);
+     _lfwrite(GENbinbase(p), L,f);
+   }
+-  pari_free((void*)p);
++  pari_scratch_free((void*)p);
+ }
+ 
+ static void
+@@ -4308,7 +4308,7 @@ rdGEN(FILE *f)
+   GENbin *p;
+ 
+   if (!L) return gen_0;
+-  p = (GENbin*)pari_malloc(sizeof(GENbin) + L*sizeof(long));
++  p = (GENbin*)pari_scratch_malloc(sizeof(GENbin) + L*sizeof(long));
+   p->len  = L;
+   p->x    = (GEN)rd_long(f);
+   p->base = (GEN)rd_long(f);
+--- a/src/language/init.c
++++ b/src/language/init.c
+@@ -2166,6 +2166,65 @@ gcopy_avma(GEN x, pari_sp *AVMA)
+   return y;
+ }
+ 
++/* Memory that no computation leaves behind. An error or an interrupt jumps over
++ * the code that frees it, and the host calls pari_scratch_release() at the end. */
++typedef union scratch {
++  struct { union scratch *prev, *next; } link;
++  double align[2];
++} scratch;
++static THREAD scratch *scratch_list = NULL;
++
++static void
++scratch_link(scratch *s)
++{
++  s->link.prev = NULL; s->link.next = scratch_list;
++  if (scratch_list) scratch_list->link.prev = s;
++  scratch_list = s;
++}
++static void
++scratch_unlink(scratch *s)
++{
++  if (s->link.prev) s->link.prev->link.next = s->link.next;
++  else scratch_list = s->link.next;
++  if (s->link.next) s->link.next->link.prev = s->link.prev;
++}
++void*
++pari_scratch_malloc(size_t size)
++{
++  scratch *s = NULL;
++  BLOCK_SIGINT_START
++  if (size <= ~(size_t)0 - sizeof(*s)) s = (scratch*)malloc(sizeof(*s) + size);
++  if (s) scratch_link(s);
++  BLOCK_SIGINT_END
++  if (!s) pari_err(e_MEM);
++  return (void*)(s + 1);
++}
++void
++pari_scratch_free(void *pointer)
++{
++  scratch *s;
++  if (!pointer) return;
++  s = (scratch*)pointer - 1;
++  BLOCK_SIGINT_START
++  scratch_unlink(s); free(s);
++  BLOCK_SIGINT_END
++}
++void
++pari_scratch_realloc_ip(void **pointer, size_t size)
++{
++  scratch *s = (scratch*)*pointer - 1, *t = NULL;
++  BLOCK_SIGINT_START
++  scratch_unlink(s);
++  if (size <= ~(size_t)0 - sizeof(*s)) t = (scratch*)realloc(s, sizeof(*s) + size);
++  scratch_link(t? t: s);
++  if (t) *pointer = (void*)(t + 1);
++  BLOCK_SIGINT_END
++  if (!t) pari_err(e_MEM);
++}
++void
++pari_scratch_release(void)
++{ while (scratch_list) pari_scratch_free((void*)(scratch_list + 1)); }
++
+ /* [copy_bin/bin_copy:] same as gcopy_avma but use NULL to code an exact 0, and
+  * make shallow copies of finalized t_LISTs */
+ static GEN
+@@ -2351,7 +2410,7 @@ GENbin*
+ copy_bin(GEN x)
+ {
+   long t = taille0(x);
+-  GENbin *p = (GENbin*)pari_malloc(sizeof(GENbin) + t*sizeof(long));
++  GENbin *p = (GENbin*)pari_scratch_malloc(sizeof(GENbin) + t*sizeof(long));
+   pari_sp AVMA = (pari_sp)(GENbinbase(p) + t);
+   p->rebase = &shiftaddress;
+   p->len = t;
+@@ -2364,7 +2423,7 @@ GENbin*
+ copy_bin_canon(GEN x)
+ {
+   long t = taille0_canon(x);
+-  GENbin *p = (GENbin*)pari_malloc(sizeof(GENbin) + t*sizeof(long));
++  GENbin *p = (GENbin*)pari_scratch_malloc(sizeof(GENbin) + t*sizeof(long));
+   pari_sp AVMA = (pari_sp)(GENbinbase(p) + t);
+   p->rebase = &shiftaddress_canon;
+   p->len = t;

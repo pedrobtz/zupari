@@ -46,6 +46,8 @@ One row per boundary the package crosses. An oracle knows the answer.
 | GP functions called by name    | the same call written as GP text, one per argument signature      | `test-call.R` |
 | Named functions                | the same call written as GP text, and a published value           | `test-functions.R` |
 | Number fields and curves       | Cremona's tables of elliptic curves and OEIS, as single values     | `test-functions.R` |
+| Number fields of degree above 2 | gap #19 | gap #19 |
+| Vectors that only look like a PARI structure | gap #22 | gap #22 |
 | Integer sequences              | OEIS b-files for a fixed list of A-numbers                        | `test-oeis.R`, in `coverage.yaml`: not in the tarball |
 <!-- markdownlint-enable MD013 -->
 
@@ -57,8 +59,8 @@ why the guard cannot apply.
 
 | Object                                  | Sequences | Fork   | Unwind | Owner  |
 | --------------------------------------- | --------- | ------ | ------ | ------ |
-| `zupari_gen` handle                     | `test-handles.R`: released in three orders, copied, saved and read back | gap #7 | gap #7 | `test-handles.R`: a handle without a value is refused |
-| PARI's own state: stack, signal handler | `test-stack.R`: use, overflow, resize, use again; `selftest.c`: stop and start | gap #7 | gap #7 | gap #7 |
+| `zupari_gen` handle                     | `test-handles.R`: released in three orders, copied; `test-serialize.R`: saved and read in the same and in a new process; `test-unload.R`: used and freed after an unload and a reload | `test-fork.R`: used and freed in a child, which then unloads and quits | `test-interrupt.R`, `alloc-failure.yaml`: no value, no handle; `selftest.c`: freed while PARI runs | `selftest.c`, `test-unload.R`: a handle of an earlier start of PARI is refused; `test-handles.R`: one without a value too |
+| PARI's own state: stack, signal handler | `test-stack.R`: use, overflow, resize, use again; `selftest.c`: stop and start | `test-fork.R`: a child computes what its parent does, and its end leaves the parent's state alone | `test-interrupt.R`: a known result after each interrupt; `selftest.c`: interrupted at 400 moments | `test-interrupt.R`, `selftest.c`: `SIGINT` is the host's after success, an error and an interrupt |
 
 ## Limits
 

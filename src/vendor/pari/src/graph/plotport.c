@@ -249,7 +249,7 @@ plotinit(long ne, GEN x, GEN y, long flag)
   }
   else
   {
-    if (!x || !y) pari_get_plot(&T);
+    if (!x || !y) pari_get_plot(&T); else T.width = T.height = 1;
     xi = initrect_get_arg(x, T.width -1);
     yi = initrect_get_arg(y, T.height-1);
   }
@@ -743,9 +743,10 @@ plotpointsize(long ne, GEN size)
  if (ne == -1) { /*do nothing*/ }
  else {
    PariRect *e = check_rect_init(ne);
+   double d = gtodouble(size); /* may fail, so before the allocation */
    RectObj *z = (RectObj*) pari_malloc(sizeof(RectObjPS));
    RoType(z) = ROt_PTS;
-   RoPTSsize(z) = gtodouble(size);
+   RoPTSsize(z) = d;
    Rchain(e, z);
  }
 }
@@ -1113,7 +1114,7 @@ static void
 dblV_from_RgV(dblPointList *L, GEN x)
 {
   long j, l = lg(x);
-  double *X = (double*)pari_malloc(l*sizeof(double));
+  double *X = (double*)pari_scratch_malloc(l*sizeof(double));
   for (j = 1; j < l; j++) X[j-1] = gtodouble(gel(x,j));
   L->d = X; L->nb = l-1;
 }
@@ -1157,7 +1158,7 @@ gtodblList(GEN data, long flags)
   /* Now allocate memory and convert coord. to double */
   if (cplx)
   {
-    l = (dblPointList*)pari_malloc((2*nl)*sizeof(dblPointList));
+    l = (dblPointList*)pari_scratch_malloc((2*nl)*sizeof(dblPointList));
     for (i = 0; i < nl; i++)
     {
       pari_sp av = avma;
@@ -1168,7 +1169,7 @@ gtodblList(GEN data, long flags)
   }
   else if (param)
   {
-    l = (dblPointList*)pari_malloc(nl*sizeof(dblPointList));
+    l = (dblPointList*)pari_scratch_malloc(nl*sizeof(dblPointList));
     for (i = 1; i < nl; i += 2)
     {
       dblV_from_RgV(&l[i-1], gel(data,i));
@@ -1177,7 +1178,7 @@ gtodblList(GEN data, long flags)
   }
   else
   {
-    l = (dblPointList*)pari_malloc(nl*sizeof(dblPointList));
+    l = (dblPointList*)pari_scratch_malloc(nl*sizeof(dblPointList));
     dblV_from_RgV(&l[0], gel(data,1));
     for (i = 2; i <= nl; i++) dblV_from_RgV(&l[i-1], gel(data, i));
   }
@@ -1188,7 +1189,7 @@ gtodblList(GEN data, long flags)
     L->nb = cplx? nl: nl/2;
     for (i=0; i < L->nb; i+=2)
       if (l[i+1].nb) break;
-    if (i >= L->nb) { pari_free(l); return NULL; }
+    if (i >= L->nb) { pari_scratch_free(l); return NULL; }
     L->xsml = L->xbig = l[i  ].d[0];
     L->ysml = L->ybig = l[i+1].d[0];
     for (; i < L->nb; i+=2)
@@ -1302,7 +1303,7 @@ plotrecthin(void *E, GEN(*eval)(void*, GEN), GEN a, GEN b, ulong flags,
 
   ncoords = cplx? 2*nl: nl;
   nbpoints = recur? N << RECUR_MAXDEPTH: N;
-  pl=(dblPointList*) pari_malloc(ncoords*sizeof(dblPointList));
+  pl=(dblPointList*) pari_scratch_malloc(ncoords*sizeof(dblPointList));
   /* set [xy]sml,[xy]big to default values */
   if (param)
   {
@@ -1316,7 +1317,7 @@ plotrecthin(void *E, GEN(*eval)(void*, GEN), GEN a, GEN b, ulong flags,
   pl[0].ybig =-INF;
   for (i = 0; i < ncoords; i++)
   {
-    pl[i].d = (double*)pari_malloc((nbpoints+1)*sizeof(double));
+    pl[i].d = (double*)pari_scratch_malloc((nbpoints+1)*sizeof(double));
     pl[i].nb=0;
   }
   dx = divru(gtofp(gsub(b,a),prec), N-1);
@@ -1636,8 +1637,8 @@ plotrecthrawin(GEN fmt, PARI_plot *W, long ne, dblPointList *data, long flags)
       rectlines0(ne, x.d, y.d, y.nb, 0);
     }
   }
-  for (i--; i>=0; i--) pari_free(data[i].d);
-  pari_free(data);
+  for (i--; i>=0; i--) pari_scratch_free(data[i].d);
+  pari_scratch_free(data);
 
   if (W)
   {
@@ -1829,18 +1830,9 @@ wxy_init(GEN wxy, GEN *pW, GEN *pX, GEN *pY, PARI_plot *T)
 static void
 gendraw(PARI_plot *T, GEN wxy, long flag)
 {
-  GEN w, x, y, W, X, Y;
-  long i, l;
+  GEN w, x, y;
   wxy_init(wxy, &w,&x,&y, flag? T: NULL);
-  l = lg(w);
-  /* malloc mandatory in case draw() forks then pari_close(). Done after
-   * wxy_init to avoid leak on error */
-  W = cgetalloc(l, t_VECSMALL);
-  X = cgetalloc(l, t_VECSMALL);
-  Y = cgetalloc(l, t_VECSMALL);
-  for (i = 1; i < l; i++) { W[i] = w[i]; X[i] = x[i]; Y[i] = y[i]; }
-  Draw(T,W,X,Y);
-  pari_free(W); pari_free(X); pari_free(Y);
+  Draw(T,w,x,y);
 }
 void
 psdraw(GEN wxy, long flag)
@@ -1925,7 +1917,7 @@ gen_draw(struct plot_eng *eng, GEN w, GEN x, GEN y, double xs, double ys)
           double *pty = RoMPys(R);
           long     nb = RoMPcnt(R);
           struct plot_points *points =
-            (struct plot_points *) pari_malloc(sizeof(*points)*nb);
+            (struct plot_points *) pari_scratch_malloc(sizeof(*points)*nb);
           for(j=0;j<nb;j++)
           {
             points[j].x = DTOL((ptx[j]+x0)*xs);
@@ -1933,7 +1925,7 @@ gen_draw(struct plot_eng *eng, GEN w, GEN x, GEN y, double xs, double ys)
           }
           eng->sc(data,col);
           eng->mp(data, nb, points);
-          pari_free(points);
+          pari_scratch_free(points);
           break;
         }
       case ROt_ML:
@@ -1942,7 +1934,7 @@ gen_draw(struct plot_eng *eng, GEN w, GEN x, GEN y, double xs, double ys)
           double *pty = RoMLys(R);
           long     nb = RoMLcnt(R);
           struct plot_points *points =
-            (struct plot_points *) pari_malloc(sizeof(*points)*nb);
+            (struct plot_points *) pari_scratch_malloc(sizeof(*points)*nb);
           for(j=0;j<nb;j++)
           {
             points[j].x = DTOL((ptx[j]+x0)*xs);
@@ -1950,7 +1942,7 @@ gen_draw(struct plot_eng *eng, GEN w, GEN x, GEN y, double xs, double ys)
           }
           eng->sc(data,col);
           eng->ml(data, nb, points);
-          pari_free(points);
+          pari_scratch_free(points);
           break;
         }
       case ROt_ST:

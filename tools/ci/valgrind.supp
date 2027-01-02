@@ -1,11 +1,23 @@
-# PARI holds these for the life of the process by a pointer to their middle:
-# after a block's header, and at the entry for variable 0. valgrind calls that
-# "possibly lost". "Definitely lost" is not suppressed anywhere.
+# PARI holds its memory by a pointer to the middle: to a block after its header,
+# and to the table of variables at the entry for variable 0. valgrind calls that
+# "possibly lost". Blocks are the constants it has computed, GP's variables and the
+# values behind live handles, which R does not finalize when it quits. A block that
+# was really lost is still in PARI's list of blocks and looks the same, so valgrind
+# cannot tell them apart. The selftest counts blocks for that.
+# "Definitely lost" is not suppressed anywhere.
 {
-   pari-block-made-at-start-up
+   pari-made-at-start-up
    Memcheck:Leak
    match-leak-kinds: possible
    fun:malloc
    ...
    fun:pari_init_opts
+}
+{
+   pari-block
+   Memcheck:Leak
+   match-leak-kinds: possible
+   fun:malloc
+   ...
+   fun:newblock_t
 }

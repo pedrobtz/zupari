@@ -90,7 +90,8 @@ win32_stack_decommit(void *from, size_t size)
 void
 win32_stack_release(void *s) { (void)VirtualFree(s, 0, MEM_RELEASE); }
 
-extern int win32ctrlc, win32alrm;
+extern volatile int win32ctrlc;
+extern int win32alrm;
 static HANDLE hTimerQueue = NULL;
 
 static void CALLBACK

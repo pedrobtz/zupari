@@ -2263,7 +2263,12 @@ static THREAD cache caches[] = {
 static void
 cache_reset(long id) { caches[id].miss = caches[id].maxmiss = 0; }
 static void
-cache_delete(long id) { guncloneNULL(caches[id].cache); }
+cache_delete(long id)
+{
+  guncloneNULL(caches[id].cache);
+  caches[id].cache = NULL; /* PARI can be started again */
+  cache_reset(id);
+}
 static void
 cache_set(long id, GEN S)
 {

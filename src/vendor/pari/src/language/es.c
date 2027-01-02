@@ -237,11 +237,14 @@ init_filtre(filtre_t *F, Buffer *buf)
 Buffer *
 new_buffer(void)
 {
-  Buffer *b = (Buffer*) pari_malloc(sizeof(Buffer));
+  Buffer *b;
+  BLOCK_SIGINT_START
+  b = (Buffer*) pari_malloc(sizeof(Buffer));
   b->len = 1024;
   b->buf = (char*)pari_malloc(b->len);
   b->buf[0] = 0;
   push_buffer(b);
+  BLOCK_SIGINT_END
   return b;
 }
 /* delete; also the newer ones, which an error caught by iferr() left behind */
@@ -3456,8 +3459,10 @@ FILE *
 pari_host_fopen(const char *s, const char *mode)
 {
 #ifdef PARI_NO_FILES
+  /* not a constant: GCC would follow it to fputc() and warn */
+  static FILE *volatile none = NULL;
   (void)s; (void)mode;
-  pari_err(e_ARCH,"files"); return NULL;/*LCOV_EXCL_LINE*/
+  pari_err(e_ARCH,"files"); return none;/*LCOV_EXCL_LINE*/
 #else
   return fopen(s, mode);
 #endif
@@ -4262,7 +4267,7 @@ wrGEN(GEN x, FILE *f)
     wr_long((long)p->base,f);
     _lfwrite(GENbinbase(p), L,f);
   }
-  pari_free((void*)p);
+  pari_scratch_free((void*)p);
 }
 
 static void
@@ -4306,7 +4311,7 @@ rdGEN(FILE *f)
   GENbin *p;
 
   if (!L) return gen_0;
-  p = (GENbin*)pari_malloc(sizeof(GENbin) + L*sizeof(long));
+  p = (GENbin*)pari_scratch_malloc(sizeof(GENbin) + L*sizeof(long));
   p->len  = L;
   p->x    = (GEN)rd_long(f);
   p->base = (GEN)rd_long(f);
@@ -4567,11 +4572,19 @@ RgV_to_str(GEN g, long flag)
   return S.string;
 }
 
+/* On the stack: an error or an interrupt loses nothing. */
+static char *
+stack_RgV_to_str(GEN g, long flag)
+{
+  pari_str S; str_init(&S,1);
+  str_print0(&S, NULL, g, flag);
+  return S.string;
+}
+
 static GEN
 Str_fun(GEN g, long flag) {
-  char *t = RgV_to_str(g, flag);
-  GEN z = strtoGENstr(t);
-  pari_free(t); return z;
+  pari_sp av = avma;
+  return gc_leaf(av, strtoGENstr(stack_RgV_to_str(g, flag)));
 }
 GEN
 Str(GEN g)    { return Str_fun(g, f_RAW); }
@@ -4579,9 +4592,10 @@ GEN
 strtex(GEN g) { return Str_fun(g, f_TEX); }
 GEN
 strexpand(GEN g) {
-  char *s = RgV_to_str(g, f_RAW), *t = path_expand(s);
+  pari_sp av = avma;
+  char *t = path_expand(stack_RgV_to_str(g, f_RAW));
   GEN z = strtoGENstr(t);
-  pari_free(t); pari_free(s); return z;
+  pari_free(t); return gc_leaf(av, z);
 }
 
 /* display s, followed by the element of g */
@@ -4616,36 +4630,37 @@ printsep1(const char *s, GEN g)
 { out_print1(pariOut, s, g, f_RAW); pari_flush(); }
 
 static char *
-sm_dopr(const char *fmt, GEN arg_vector, va_list args)
+sm_dopr(const char *fmt, GEN arg_vector, va_list args, int use_stack)
 {
-  pari_str s; str_init(&s, 0);
+  pari_str s; str_init(&s, use_stack);
   str_arg_vprintf(&s, fmt, arg_vector, args);
   return s.string;
 }
 char *
 pari_vsprintf(const char *fmt, va_list ap)
-{ return sm_dopr(fmt, NULL, ap); }
+{ return sm_dopr(fmt, NULL, ap, 0); }
 
 /* dummy needed to pass an empty va_list to sm_dopr */
+/* The result is on the stack: an error or an interrupt loses nothing. */
 static char *
 dopr_arg_vector(GEN arg_vector, const char* fmt, ...)
 {
   va_list ap;
   char *s;
   va_start(ap, fmt);
-  s = sm_dopr(fmt, arg_vector, ap);
+  s = sm_dopr(fmt, arg_vector, ap, 1);
   va_end(ap); return s;
 }
 /* GP only */
 void
 printf0(const char *fmt, GEN args)
-{ char *s = dopr_arg_vector(args, fmt);
-  pari_puts(s); pari_free(s); pari_flush(); }
+{ pari_sp av = avma;
+  pari_puts(dopr_arg_vector(args, fmt)); set_avma(av); pari_flush(); }
 /* GP only */
 GEN
 strprintf(const char *fmt, GEN args)
-{ char *s = dopr_arg_vector(args, fmt);
-  GEN z = strtoGENstr(s); pari_free(s); return z; }
+{ pari_sp av = avma;
+  return gc_leaf(av, strtoGENstr(dopr_arg_vector(args, fmt))); }
 
 void
 out_vprintf(PariOUT *out, const char *fmt, va_list ap)

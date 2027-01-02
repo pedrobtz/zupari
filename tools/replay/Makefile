@@ -18,20 +18,21 @@ ifeq ($(OS),Windows_NT)
 SOURCES += $(PARI)/src/systems/mingw/mingw.c
 endif
 HEADERS := $(shell find $(PARI) -name '*.h')
+BRIDGE = $(BUILD)/bridge.o $(BUILD)/ticker.o
 OBJECTS := $(patsubst $(PARI)/%.c,$(BUILD)/pari/%.o,$(SOURCES))
 
 all: $(BUILD)/replay $(BUILD)/selftest
 
-$(BUILD)/replay: $(BUILD)/replay.o $(BUILD)/whatnow.o $(BUILD)/bridge.o $(OBJECTS)
-	$(CC) $(ALL_CFLAGS) -o $@ $^ -lm
+$(BUILD)/replay: $(BUILD)/replay.o $(BUILD)/whatnow.o $(BRIDGE) $(OBJECTS)
+	$(CC) $(ALL_CFLAGS) -o $@ $^ -lm -lpthread
 
 # The library alone, for another driver to link (tools/fuzz).
-$(BUILD)/libzupari.a: $(BUILD)/bridge.o $(OBJECTS)
+$(BUILD)/libzupari.a: $(BRIDGE) $(OBJECTS)
 	rm -f $@
 	$(AR) rcs $@ $^
 
-$(BUILD)/selftest: $(BUILD)/selftest.o $(BUILD)/bridge.o $(OBJECTS)
-	$(CC) $(ALL_CFLAGS) -o $@ $^ -lm
+$(BUILD)/selftest: $(BUILD)/selftest.o $(BRIDGE) $(OBJECTS)
+	$(CC) $(ALL_CFLAGS) -o $@ $^ -lm -lpthread
 
 $(BUILD)/replay.o $(BUILD)/selftest.o: $(BUILD)/%.o: %.c ../../src/bridge.h $(HEADERS)
 	@mkdir -p $(@D)
@@ -41,7 +42,7 @@ $(BUILD)/whatnow.o: corpus/whatnow.c $(HEADERS)
 	@mkdir -p $(@D)
 	$(CC) $(ALL_CFLAGS) $(INCLUDES) -c -o $@ $<
 
-$(BUILD)/bridge.o: ../../src/bridge.c ../../src/bridge.h $(HEADERS)
+$(BRIDGE): $(BUILD)/%.o: ../../src/%.c ../../src/bridge.h ../../src/ticker.h $(HEADERS)
 	@mkdir -p $(@D)
 	$(CC) $(ALL_CFLAGS) $(INCLUDES) -c -o $@ $<
 

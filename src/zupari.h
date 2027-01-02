@@ -9,6 +9,9 @@ SEXP zupari_eval(SEXP text, SEXP c_stack);
 SEXP zupari_text(SEXP handle, SEXP c_stack);
 SEXP zupari_version(void);
 
+/* Returns a handle that holds a value as it is. */
+SEXP zupari_check(SEXP handle);
+
 /* `x` is an R value that R/convert.R has checked. `digits` is 0 for exact
  * integers and GP source text, or the digits of real numbers. */
 SEXP zupari_value(SEXP x, SEXP digits, SEXP c_stack);
@@ -30,5 +33,14 @@ SEXP zupari_numbers(SEXP handle, SEXP as_integer, SEXP c_stack);
 
 /* `wanted` is c(stack, stack_max, precision), or NULL to read them only. */
 SEXP zupari_options(SEXP wanted);
+
+/* After "zupari_interrupt_error": raises R's own interrupt, or returns the
+ * condition to raise, or NULL if R does not want one now. */
+SEXP zupari_interrupt(void);
+void zupari_init_interrupts(void);
+
+/* Empties every handle and stops PARI. FALSE: it is running. */
+SEXP zupari_stop(void);
+int zupari_release_all(void);
 
 #endif

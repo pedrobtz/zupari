@@ -973,8 +973,10 @@ init_path(gp_path *path, const char *v)
 static void
 init_fmt(gp_data *D)
 {
-  static pariout_t DFLT_OUTPUT = { 'g', 38, 1, f_PRETTYMAT, 0 };
-  D->fmt = &DFLT_OUTPUT;
+  static const pariout_t DFLT_OUTPUT = { 'g', 38, 1, f_PRETTYMAT, 0 };
+  static pariout_t fmt;
+  fmt = DFLT_OUTPUT; /* and not what was set before PARI was closed */
+  D->fmt = &fmt;
 }
 
 /* initialize D->pp */

@@ -361,13 +361,44 @@ kill0(const char *e)
   killep(ep);
 }
 
+/* what addhelp() replaced in PARI's own functions, for pari_close() */
+typedef struct own_help {
+  struct own_help *next;
+  entree *ep;
+  const char *help;
+} own_help;
+static own_help *own_helps = NULL;
+
 void
 addhelp(const char *e, const char *s)
 {
   entree *ep = fetch_entry(e);
   void *f = (void *) ep->help;
+  BLOCK_SIGINT_START
+  if (EpSTATIC(ep))
+  {
+    own_help *h = own_helps;
+    while (h && h->ep != ep) h = h->next;
+    if (!h)
+    {
+      h = (own_help*)pari_malloc(sizeof(*h));
+      h->ep = ep; h->help = ep->help; h->next = own_helps;
+      ep->help = NULL; own_helps = h; f = NULL;
+    }
+  }
   ep->help = pari_strdup(s);
-  if (f && !EpSTATIC(ep)) pari_free(f);
+  if (f) pari_free(f);
+  BLOCK_SIGINT_END
+}
+void
+pari_close_help(void)
+{
+  while (own_helps)
+  {
+    own_help *h = own_helps;
+    if (h->ep->help) pari_free((void*)h->ep->help);
+    h->ep->help = h->help; own_helps = h->next; pari_free(h);
+  }
 }
 
 /*******************************************************************/

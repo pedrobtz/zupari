@@ -1,0 +1,93 @@
+Build a string where an error or an interrupt does not lose it.
+
+printf(), strprintf(), Str(), strtex() and strexpand() wrote their text into memory
+from malloc(). An error in the format, or an interrupt while a large value was
+written, lost it. They now write on PARI's stack, as print() does.
+
+Found by fuzzing. Test: selftest "a format that fails" and the interrupt of
+"while(1,Str(" under LeakSanitizer, in platform.sh.
+
+--- a/src/language/es.c
++++ b/src/language/es.c
+@@ -4569,11 +4569,19 @@ RgV_to_str(GEN g, long flag)
+   return S.string;
+ }
+ 
++/* On the stack: an error or an interrupt loses nothing. */
++static char *
++stack_RgV_to_str(GEN g, long flag)
++{
++  pari_str S; str_init(&S,1);
++  str_print0(&S, NULL, g, flag);
++  return S.string;
++}
++
+ static GEN
+ Str_fun(GEN g, long flag) {
+-  char *t = RgV_to_str(g, flag);
+-  GEN z = strtoGENstr(t);
+-  pari_free(t); return z;
++  pari_sp av = avma;
++  return gc_leaf(av, strtoGENstr(stack_RgV_to_str(g, flag)));
+ }
+ GEN
+ Str(GEN g)    { return Str_fun(g, f_RAW); }
+@@ -4581,9 +4589,10 @@ GEN
+ strtex(GEN g) { return Str_fun(g, f_TEX); }
+ GEN
+ strexpand(GEN g) {
+-  char *s = RgV_to_str(g, f_RAW), *t = path_expand(s);
++  pari_sp av = avma;
++  char *t = path_expand(stack_RgV_to_str(g, f_RAW));
+   GEN z = strtoGENstr(t);
+-  pari_free(t); pari_free(s); return z;
++  pari_free(t); return gc_leaf(av, z);
+ }
+ 
+ /* display s, followed by the element of g */
+@@ -4618,36 +4627,37 @@ printsep1(const char *s, GEN g)
+ { out_print1(pariOut, s, g, f_RAW); pari_flush(); }
+ 
+ static char *
+-sm_dopr(const char *fmt, GEN arg_vector, va_list args)
++sm_dopr(const char *fmt, GEN arg_vector, va_list args, int use_stack)
+ {
+-  pari_str s; str_init(&s, 0);
++  pari_str s; str_init(&s, use_stack);
+   str_arg_vprintf(&s, fmt, arg_vector, args);
+   return s.string;
+ }
+ char *
+ pari_vsprintf(const char *fmt, va_list ap)
+-{ return sm_dopr(fmt, NULL, ap); }
++{ return sm_dopr(fmt, NULL, ap, 0); }
+ 
+ /* dummy needed to pass an empty va_list to sm_dopr */
++/* The result is on the stack: an error or an interrupt loses nothing. */
+ static char *
+ dopr_arg_vector(GEN arg_vector, const char* fmt, ...)
+ {
+   va_list ap;
+   char *s;
+   va_start(ap, fmt);
+-  s = sm_dopr(fmt, arg_vector, ap);
++  s = sm_dopr(fmt, arg_vector, ap, 1);
+   va_end(ap); return s;
+ }
+ /* GP only */
+ void
+ printf0(const char *fmt, GEN args)
+-{ char *s = dopr_arg_vector(args, fmt);
+-  pari_puts(s); pari_free(s); pari_flush(); }
++{ pari_sp av = avma;
++  pari_puts(dopr_arg_vector(args, fmt)); set_avma(av); pari_flush(); }
+ /* GP only */
+ GEN
+ strprintf(const char *fmt, GEN args)
+-{ char *s = dopr_arg_vector(args, fmt);
+-  GEN z = strtoGENstr(s); pari_free(s); return z; }
++{ pari_sp av = avma;
++  return gc_leaf(av, strtoGENstr(dopr_arg_vector(args, fmt))); }
+ 
+ void
+ out_vprintf(PariOUT *out, const char *fmt, va_list ap)
