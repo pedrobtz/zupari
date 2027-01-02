@@ -3968,7 +3968,8 @@ static long
 small_norm_prec(long N, double LOGD, long LIMCMAX)
 {
   double a = N/2. * ((N-1)/2.*log(4./3) - log((double)N));
-  double b = 2*log((double)LIMCMAX) + LOGD/2;
+  /* LIMCMAX is 0 for discriminant 1 */
+  double b = 2*log((double)maxss(LIMCMAX, 1)) + LOGD/2;
   return BITS_IN_LONG + (a + b) / M_LN2;
 }
 

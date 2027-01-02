@@ -282,3 +282,13 @@ Patches, in the order applied:
 
   Test: selftest "interrupted assignments leave no copy behind".
 
+
+0024-no-infinity-to-long.patch
+  Do not convert minus infinity to an integer in bnfinit().
+
+  For a polynomial of discriminant 1, such as x^2-1 or x-1, the bound LIMCMAX is 0,
+  and its logarithm went into a long, which C does not define. The result is only
+  compared with a larger one, so no value changes.
+
+  Test: test-functions.R, bnfinit(x^2-1), under UBSan in native-checks.yaml.
+

@@ -1,6 +1,6 @@
 d22401d85ebf5a59cfd6870b29d9bc0bc1fb0caaa78344d0d26c970027060c97  src/vendor/pari/AUTHORS
 8177f97513213526df2cf6184d8ff986c675afb514d4e68a404010521b880643  src/vendor/pari/COPYING
-4cce3c60eed438903b9c5dbc090de9972d581b8bc35bc00969206248677e29fe  src/vendor/pari/PROVENANCE
+a63ac2585a21c086288458a5725eadedad520497f20c795944c7d6d1bb259b92  src/vendor/pari/PROVENANCE
 82c151d467340d6bb35bd3e22aa630c4321fb38fe2624c36cb1ab3c8324f511b  src/vendor/pari/generated/mpinl.h
 af351b985c056ae5f27580b9291a33881b9e68c2d3e914ea92d4f8e1263e2862  src/vendor/pari/generated/mpker.c
 17678049943f2864095a218482a9cf407d523f75069d6034c040fbd4518906ae  src/vendor/pari/generated/paricfg.h
@@ -53,7 +53,7 @@ f16c0a9d92300695d61e39fe830aafc11239e2dbe5fb7b6966ff7e811625a7ff  src/vendor/par
 2fa744e1fe5644ed548fac09d5748a7be20c74c4b415db0d3d2ff5fac06c5a17  src/vendor/pari/src/basemath/bnflog.c
 a357e1846c56a5eb58a1c75e21ca4ed0983de6489da34f0f48219282cfb9aa68  src/vendor/pari/src/basemath/bnfunits.c
 f20c0e7d100ba3336c139c62873868470da624e61870f3cb73e9f7d4e9480bd2  src/vendor/pari/src/basemath/buch1.c
-c1fb507b9ac5b12222d700b8ec4d707bb70fa3be188fa6a57f9e67f55a81fc73  src/vendor/pari/src/basemath/buch2.c
+0b5193586be728c59aa7eaf3865c73c409c9780005fce9566ab4e221aacb10d6  src/vendor/pari/src/basemath/buch2.c
 d5cd0308aceca63d7a7be8d1da72503e04af29b5a03597cc3f2798b4c0aa2e2c  src/vendor/pari/src/basemath/buch3.c
 80187e269359a44c93df52152fe98d77ad5a9121eb48b1c3ade3ac8d0353949f  src/vendor/pari/src/basemath/buch4.c
 eca5b6ead546a31dc79bf9e20fe8c328e44de03e44e1d34090ec1fce39d1d1a3  src/vendor/pari/src/basemath/char.c
