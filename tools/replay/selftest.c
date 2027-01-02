@@ -411,6 +411,24 @@ any_moment(void)
   return good && hits > 50;
 }
 
+/* LeakSanitizer finds what an interrupt loses, when the program ends. */
+static int
+no_table_behind(void)
+{
+  const char *text;
+  int i, good = gives("b=bnrinit(bnfinit(x^2-168),[6,[1,1]]);#bnrL1(b,,5)", "15"), hits = 0;
+  for (i = 0; i < 40 && good; i++)
+  {
+    zp_status status;
+    if (!interrupt_after(1e-3 * pow(1.2, i))) return 0; /* up to a second */
+    status = evaluate(i % 2? "#bnrL1(b,,5)": "#subgrouplist([2^70,2^70,2^70])", &text);
+    good = status == ZP_INTERRUPTED || status == ZP_OK;
+    hits += status == ZP_INTERRUPTED;
+    interrupt_done();
+  }
+  return gives("kill(b)", "") && good && hits > 5;
+}
+
 /* getheap() counts PARI's blocks. w takes a few milliseconds to copy. */
 static int
 no_copy_behind(void)
@@ -676,6 +694,7 @@ main(void)
   to_itself = 0;
   check(any_moment(), "interrupt: at any moment");
   check(no_copy_behind(), "interrupted assignments leave no copy behind");
+  check(no_table_behind(), "an interrupt leaves no tables behind");
   check(whole_after(), "an interrupt leaves variables, lists and maps whole");
   signal(SIGINT, SIG_IGN);
   (void)interrupt_after(0.05);
@@ -715,6 +734,12 @@ main(void)
         && gives("plotkill(1);plotkill(2);kill(draw);kill(a)", ""), "a copied plot");
   check(raises("plotinit(0,9,9);plotdraw(0)", "e_MISC") && gives("plotkill(0)", ""),
         "a drawing that fails");
+  /* LeakSanitizer finds what these lose, when the program ends */
+  good = raises("plothraw([1,2],[x,3])", "e_TYPE") && raises("plothraw([1,2,3],[1,x,3])", "e_TYPE");
+  good = raises("ploth(t=0,1,if(t>1/2,error(\"a\"),t))", "e_USER") && good;
+  good = raises("plotinit(1,90,90);plotpointsize(1,x)", "e_TYPE") && good;
+  good = raises("plotrecth(1,t=0,1,if(t>1/2,error(\"a\"),t))", "e_USER") && good;
+  check(gives("plotkill(1)", "") && good, "an error leaves no tables behind");
   check(raises("printf(\"%5d|%.3f|%\",1,2.5)", "e_MISC") && raises("strprintf(\"%d\",x)", "e_MISC")
         && raises("strprintf(\"%d %y\",1,2)", "e_MISC")
         && gives("strprintf(\"%5d|%.3f|%s\",1,2.5,[x])", "\"    1|2.500|[x]\"")
@@ -764,6 +789,36 @@ main(void)
     zp_free(old);
   }
   check(good, "stop and start again, with a handle from before");
+  {
+    /* found by fuzzing. They only stopped PARI, after another input had filled a
+     * cache for modular forms */
+    static const char *found[] = {
+      "5^..\r\\.13", "'setrand", "7^^^^^^^^^^^^^^^^^^.\r\\.\f21213",
+      "\222\315alir-exportsmy", "6.0\\.^5\r"
+    };
+    for (i = 0, good = 1; i < 5; i++)
+    {
+      good = good && gives("mfdim([96,4])", "56") && evaluate(found[i], &text) != ZP_BUSY;
+      zp_stop(); good = good && zp_start(4000000, 64000000) == ZP_OK;
+      zp_stop(); good = good && zp_start(4000000, 64000000) == ZP_OK;
+    }
+  }
+  check(good, "stop and start again after modular forms");
+  good = gives("f(~v)=v[1]\nv=[1,2^99];f(~v)", "1");
+  zp_stop(); good = good && zp_start(4000000, 64000000) == ZP_OK;
+  check(good, "stop and start again after an argument passed by reference");
+  evaluate("?sin", &text); good = !contains(zp_output(), "mine");
+  good = good && gives("addhelp(sin,\"mine 1\");addhelp(sin,\"mine 2\")", "")
+    && evaluate("?sin", &text) == ZP_OK && contains(zp_output(), "mine 2");
+  zp_stop(); good = good && zp_start(4000000, 64000000) == ZP_OK;
+  evaluate("?sin", &text);
+  check(good && contains(zp_output(), "sin(x)"), "stop and start again after addhelp()");
+  for (i = 0, good = 1; i < 2; i++)
+  {
+    good = good && gives("#Str(Pi)", "39") && gives("default(realprecision,50);#Str(Pi)", "51");
+    zp_stop(); good = good && zp_start(4000000, 64000000) == ZP_OK;
+  }
+  check(good, "a start has the default precision, and can change it");
   zp_stop();
   check(zp_start(600000, 0) == ZP_OK && gives("2^100+1", "1267650600228229401496703205377"),
         "start with a small stack");

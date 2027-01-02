@@ -928,11 +928,11 @@ static int**
 InitMatAn(long n, long deg, long flag)
 {
   long i, j;
-  int *a, **A = (int**)pari_malloc((n+1)*sizeof(int*));
+  int *a, **A = (int**)pari_scratch_malloc((n+1)*sizeof(int*));
   A[0] = NULL;
   for (i = 1; i <= n; i++)
   {
-    a = (int*)pari_malloc(deg*sizeof(int));
+    a = (int*)pari_scratch_malloc(deg*sizeof(int));
     A[i] = a; a[0] = (i == 1 || flag);
     for (j = 1; j < deg; j++) a[j] = 0;
   }
@@ -944,8 +944,8 @@ FreeMat(int **A, long n)
 {
   long i;
   for (i = 0; i <= n; i++)
-    if (A[i]) pari_free((void*)A[i]);
-  pari_free((void*)A);
+    if (A[i]) pari_scratch_free((void*)A[i]);
+  pari_scratch_free((void*)A);
 }
 
 /* initialize Coeff reduction */
@@ -957,11 +957,11 @@ InitReduction(long d, long deg)
   int **A;
   GEN polmod, pol;
 
-  A   = (int**)pari_malloc(deg*sizeof(int*));
+  A   = (int**)pari_scratch_malloc(deg*sizeof(int*));
   pol = polcyclo(d, 0);
   for (j = 0; j < deg; j++)
   {
-    A[j] = (int*)pari_malloc(deg*sizeof(int));
+    A[j] = (int*)pari_scratch_malloc(deg*sizeof(int));
     polmod = gmodulo(pol_xn(deg+j, 0), pol);
     Polmod2Coeff(A[j], polmod, deg);
   }

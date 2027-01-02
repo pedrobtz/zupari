@@ -1345,6 +1345,7 @@ pari_close_opts(ulong init_opts)
       ep = EP;
     }
   }
+  pari_close_help();
   pari_close_mf();
   pari_thread_close();
   pari_close_export();

@@ -1,0 +1,125 @@
+Start again from nothing.
+
+pari_close() freed the caches for modular forms and kept the pointers. After the next
+pari_init(), modular forms were computed from freed memory, and the next pari_close()
+freed them again. The output format also outlived pari_close(), with the digits that
+were set. default(realprecision) then changed nothing when it was given the same
+number again. The stack of locks, for arguments passed by reference, was not freed, and the text that addhelp() gives to one of PARI's own
+functions stayed, or was lost when it was replaced. All are
+PARI's own: pari_init() and pari_close() show them without any
+patch. Loading the package again can be a new start, and the fuzz harness makes many.
+
+Found by fuzzing, and by running inputs twice, each in a start of its own. Test:
+selftest "stop and start again after modular forms", under the address sanitizer, and
+"a start has the default precision, and can change it", "... after an argument passed by
+reference", "... after addhelp()".
+
+--- a/src/basemath/mftrace.c
++++ b/src/basemath/mftrace.c
+@@ -2263,7 +2263,12 @@ static THREAD cache caches[] = {
+ static void
+ cache_reset(long id) { caches[id].miss = caches[id].maxmiss = 0; }
+ static void
+-cache_delete(long id) { guncloneNULL(caches[id].cache); }
++cache_delete(long id)
++{
++  guncloneNULL(caches[id].cache);
++  caches[id].cache = NULL; /* PARI can be started again */
++  cache_reset(id);
++}
+ static void
+ cache_set(long id, GEN S)
+ {
+--- a/src/headers/paripriv.h
++++ b/src/headers/paripriv.h
+@@ -535,6 +535,7 @@ void pari_close_evaluator(void);
+ void pari_close_files(void);
+ void pari_close_floats(void);
+ void pari_close_hgm(void);
++void pari_close_help(void);
+ void pari_close_homedir(void);
+ void pari_close_parser(void);
+ void pari_close_paths(void);
+--- a/src/language/anal.c
++++ b/src/language/anal.c
+@@ -361,13 +361,44 @@ kill0(const char *e)
+   killep(ep);
+ }
+ 
++/* what addhelp() replaced in PARI's own functions, for pari_close() */
++typedef struct own_help {
++  struct own_help *next;
++  entree *ep;
++  const char *help;
++} own_help;
++static own_help *own_helps = NULL;
++
+ void
+ addhelp(const char *e, const char *s)
+ {
+   entree *ep = fetch_entry(e);
+   void *f = (void *) ep->help;
++  BLOCK_SIGINT_START
++  if (EpSTATIC(ep))
++  {
++    own_help *h = own_helps;
++    while (h && h->ep != ep) h = h->next;
++    if (!h)
++    {
++      h = (own_help*)pari_malloc(sizeof(*h));
++      h->ep = ep; h->help = ep->help; h->next = own_helps;
++      ep->help = NULL; own_helps = h; f = NULL;
++    }
++  }
+   ep->help = pari_strdup(s);
+-  if (f && !EpSTATIC(ep)) pari_free(f);
++  if (f) pari_free(f);
++  BLOCK_SIGINT_END
++}
++void
++pari_close_help(void)
++{
++  while (own_helps)
++  {
++    own_help *h = own_helps;
++    if (h->ep->help) pari_free((void*)h->ep->help);
++    h->ep->help = h->help; own_helps = h->next; pari_free(h);
++  }
+ }
+ 
+ /*******************************************************************/
+--- a/src/language/default.c
++++ b/src/language/default.c
+@@ -973,8 +973,10 @@ init_path(gp_path *path, const char *v)
+ static void
+ init_fmt(gp_data *D)
+ {
+-  static pariout_t DFLT_OUTPUT = { 'g', 38, 1, f_PRETTYMAT, 0 };
+-  D->fmt = &DFLT_OUTPUT;
++  static const pariout_t DFLT_OUTPUT = { 'g', 38, 1, f_PRETTYMAT, 0 };
++  static pariout_t fmt;
++  fmt = DFLT_OUTPUT; /* and not what was set before PARI was closed */
++  D->fmt = &fmt;
+ }
+ 
+ /* initialize D->pp */
+--- a/src/language/eval.c
++++ b/src/language/eval.c
+@@ -581,6 +581,7 @@ pari_close_evaluator(void)
+   pari_stack_delete(&s_ptrs);
+   pari_stack_delete(&s_var);
+   pari_stack_delete(&s_lvars);
++  pari_stack_delete(&s_locks);
+   pari_stack_delete(&s_trace);
+   pari_stack_delete(&s_relocs);
+   pari_stack_delete(&s_prec);
+--- a/src/language/init.c
++++ b/src/language/init.c
+@@ -1345,6 +1345,7 @@ pari_close_opts(ulong init_opts)
+       ep = EP;
+     }
+   }
++  pari_close_help();
+   pari_close_mf();
+   pari_thread_close();
+   pari_close_export();

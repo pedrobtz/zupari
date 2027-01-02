@@ -105,7 +105,7 @@ addcell(sublist_t *S, GEN H)
     if (l > L) L = l;
   }
   L -= 2;
-  cell = (slist*) pari_malloc(sizeof(slist)
+  cell = (slist*) pari_scratch_malloc(sizeof(slist)
                               + ((n*(n+1)) >> 1) * sizeof(long) * L);
   S->list->next = cell; cell->data = pt = (long*) (cell + 1);
   cell->prec = L;
@@ -619,7 +619,7 @@ subgrouplist_i(GEN CYC, GEN bound, GEN expoI, GEN gen)
   set_bound(&T, bound);
   cyc = update_cyc(&T, cyc);
   n = lg(cyc)-1; /* not necessarily = N */
-  S.list = sublist = (slist*) pari_malloc(sizeof(slist));
+  S.list = sublist = (slist*) pari_scratch_malloc(sizeof(slist));
   S.cyc = cyc;
   S.gen = gen;
   S.count = 0;
@@ -636,7 +636,7 @@ subgrouplist_i(GEN CYC, GEN bound, GEN expoI, GEN gen)
   for (ii=1; ii<=nbsub; ii++)
   {
     long *pt, L;
-    list = sublist; sublist = list->next; pari_free(list);
+    list = sublist; sublist = list->next; pari_scratch_free(list);
     pt = sublist->data;
     L = sublist->prec;
     H = cgetg(N+1,t_MAT); gel(z,ii) = H;
@@ -648,7 +648,7 @@ subgrouplist_i(GEN CYC, GEN bound, GEN expoI, GEN gen)
     }
     for (   ; j<=N; j++) gel(H,j) = col_ei(N, j);
   }
-  pari_free(sublist); return z;
+  pari_scratch_free(sublist); return z;
 }
 
 GEN

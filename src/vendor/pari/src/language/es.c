@@ -237,11 +237,14 @@ init_filtre(filtre_t *F, Buffer *buf)
 Buffer *
 new_buffer(void)
 {
-  Buffer *b = (Buffer*) pari_malloc(sizeof(Buffer));
+  Buffer *b;
+  BLOCK_SIGINT_START
+  b = (Buffer*) pari_malloc(sizeof(Buffer));
   b->len = 1024;
   b->buf = (char*)pari_malloc(b->len);
   b->buf[0] = 0;
   push_buffer(b);
+  BLOCK_SIGINT_END
   return b;
 }
 /* delete; also the newer ones, which an error caught by iferr() left behind */

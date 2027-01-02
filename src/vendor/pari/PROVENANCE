@@ -375,3 +375,34 @@ Patches, in the order applied:
   Found by fuzzing. Test: selftest "a format that fails" and the interrupt of
   "while(1,Str(" under LeakSanitizer, in platform.sh.
 
+
+0031-start-from-nothing.patch
+  Start again from nothing.
+
+  pari_close() freed the caches for modular forms and kept the pointers. After the next
+  pari_init(), modular forms were computed from freed memory, and the next pari_close()
+  freed them again. The output format also outlived pari_close(), with the digits that
+  were set. default(realprecision) then changed nothing when it was given the same
+  number again. The stack of locks, for arguments passed by reference, was not freed, and the text that addhelp() gives to one of PARI's own
+  functions stayed, or was lost when it was replaced. All are
+  PARI's own: pari_init() and pari_close() show them without any
+  patch. Loading the package again can be a new start, and the fuzz harness makes many.
+
+  Found by fuzzing, and by running inputs twice, each in a start of its own. Test:
+  selftest "stop and start again after modular forms", under the address sanitizer, and
+  "a start has the default precision, and can change it", "... after an argument passed by
+  reference", "... after addhelp()".
+
+
+0032-no-tables-after-an-error.patch
+  Leave no tables behind after an error, in more places.
+
+  bnrL1() and bnrstark(), subgrouplist() and the functions that plot keep tables in
+  memory from malloc(). An error or an interrupt jumped over the code that frees them, as
+  in patch 0025, which has the list that they now use. plotpointsize() converts its
+  argument before it allocates, and a new read buffer is in PARI's list before an interrupt
+  can be raised. What a plot window keeps stays as it was.
+
+  Found by LeakSanitizer while fuzzing (bnrL1), the others by looking for the same.
+  Test: selftest "an error leaves no tables behind", under LeakSanitizer in platform.sh.
+

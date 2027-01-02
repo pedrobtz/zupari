@@ -423,6 +423,13 @@ them.
   when the stack has grown. The job may take 60 minutes.
 - 2027-01-02: a run of libFuzzer on Linux with the mended harness found that `printf()`
   lost its text when the format was wrong. Patch 0030 mends it.
+- 2027-01-02: `fuzz.yaml` found that `pari_close()` keeps pointers to the caches for
+  modular forms that it frees, so a second stop in one process frees them again.
+  Nor does a new start reset the number of digits, or the help that `addhelp()` changed.
+  PARI has these without our patches. Patch 0031 mends them.
+- 2027-01-02: fuzzing under LeakSanitizer found that `bnrL1()` loses its tables after an
+  error or an interrupt. `subgrouplist()` and the plots did the same. Patch 0032 puts
+  them in the list of 0025.
 
 **Design.** [§5](design.md#5-embedding-pari-in-r).
 

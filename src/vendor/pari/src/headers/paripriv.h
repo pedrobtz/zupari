@@ -535,6 +535,7 @@ void pari_close_evaluator(void);
 void pari_close_files(void);
 void pari_close_floats(void);
 void pari_close_hgm(void);
+void pari_close_help(void);
 void pari_close_homedir(void);
 void pari_close_parser(void);
 void pari_close_paths(void);

@@ -581,6 +581,7 @@ pari_close_evaluator(void)
   pari_stack_delete(&s_ptrs);
   pari_stack_delete(&s_var);
   pari_stack_delete(&s_lvars);
+  pari_stack_delete(&s_locks);
   pari_stack_delete(&s_trace);
   pari_stack_delete(&s_relocs);
   pari_stack_delete(&s_prec);

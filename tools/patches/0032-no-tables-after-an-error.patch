@@ -1,0 +1,232 @@
+Leave no tables behind after an error, in more places.
+
+bnrL1() and bnrstark(), subgrouplist() and the functions that plot keep tables in
+memory from malloc(). An error or an interrupt jumped over the code that frees them, as
+in patch 0025, which has the list that they now use. plotpointsize() converts its
+argument before it allocates, and a new read buffer is in PARI's list before an interrupt
+can be raised. What a plot window keeps stays as it was.
+
+Found by LeakSanitizer while fuzzing (bnrL1), the others by looking for the same.
+Test: selftest "an error leaves no tables behind", under LeakSanitizer in platform.sh.
+
+--- a/src/basemath/subgroup.c
++++ b/src/basemath/subgroup.c
+@@ -105,7 +105,7 @@ addcell(sublist_t *S, GEN H)
+     if (l > L) L = l;
+   }
+   L -= 2;
+-  cell = (slist*) pari_malloc(sizeof(slist)
++  cell = (slist*) pari_scratch_malloc(sizeof(slist)
+                               + ((n*(n+1)) >> 1) * sizeof(long) * L);
+   S->list->next = cell; cell->data = pt = (long*) (cell + 1);
+   cell->prec = L;
+@@ -619,7 +619,7 @@ subgrouplist_i(GEN CYC, GEN bound, GEN expoI, GEN gen)
+   set_bound(&T, bound);
+   cyc = update_cyc(&T, cyc);
+   n = lg(cyc)-1; /* not necessarily = N */
+-  S.list = sublist = (slist*) pari_malloc(sizeof(slist));
++  S.list = sublist = (slist*) pari_scratch_malloc(sizeof(slist));
+   S.cyc = cyc;
+   S.gen = gen;
+   S.count = 0;
+@@ -636,7 +636,7 @@ subgrouplist_i(GEN CYC, GEN bound, GEN expoI, GEN gen)
+   for (ii=1; ii<=nbsub; ii++)
+   {
+     long *pt, L;
+-    list = sublist; sublist = list->next; pari_free(list);
++    list = sublist; sublist = list->next; pari_scratch_free(list);
+     pt = sublist->data;
+     L = sublist->prec;
+     H = cgetg(N+1,t_MAT); gel(z,ii) = H;
+@@ -648,7 +648,7 @@ subgrouplist_i(GEN CYC, GEN bound, GEN expoI, GEN gen)
+     }
+     for (   ; j<=N; j++) gel(H,j) = col_ei(N, j);
+   }
+-  pari_free(sublist); return z;
++  pari_scratch_free(sublist); return z;
+ }
+ 
+ GEN
+--- a/src/graph/plotport.c
++++ b/src/graph/plotport.c
+@@ -743,9 +743,10 @@ plotpointsize(long ne, GEN size)
+  if (ne == -1) { /*do nothing*/ }
+  else {
+    PariRect *e = check_rect_init(ne);
++   double d = gtodouble(size); /* may fail, so before the allocation */
+    RectObj *z = (RectObj*) pari_malloc(sizeof(RectObjPS));
+    RoType(z) = ROt_PTS;
+-   RoPTSsize(z) = gtodouble(size);
++   RoPTSsize(z) = d;
+    Rchain(e, z);
+  }
+ }
+@@ -1113,7 +1114,7 @@ static void
+ dblV_from_RgV(dblPointList *L, GEN x)
+ {
+   long j, l = lg(x);
+-  double *X = (double*)pari_malloc(l*sizeof(double));
++  double *X = (double*)pari_scratch_malloc(l*sizeof(double));
+   for (j = 1; j < l; j++) X[j-1] = gtodouble(gel(x,j));
+   L->d = X; L->nb = l-1;
+ }
+@@ -1157,7 +1158,7 @@ gtodblList(GEN data, long flags)
+   /* Now allocate memory and convert coord. to double */
+   if (cplx)
+   {
+-    l = (dblPointList*)pari_malloc((2*nl)*sizeof(dblPointList));
++    l = (dblPointList*)pari_scratch_malloc((2*nl)*sizeof(dblPointList));
+     for (i = 0; i < nl; i++)
+     {
+       pari_sp av = avma;
+@@ -1168,7 +1169,7 @@ gtodblList(GEN data, long flags)
+   }
+   else if (param)
+   {
+-    l = (dblPointList*)pari_malloc(nl*sizeof(dblPointList));
++    l = (dblPointList*)pari_scratch_malloc(nl*sizeof(dblPointList));
+     for (i = 1; i < nl; i += 2)
+     {
+       dblV_from_RgV(&l[i-1], gel(data,i));
+@@ -1177,7 +1178,7 @@ gtodblList(GEN data, long flags)
+   }
+   else
+   {
+-    l = (dblPointList*)pari_malloc(nl*sizeof(dblPointList));
++    l = (dblPointList*)pari_scratch_malloc(nl*sizeof(dblPointList));
+     dblV_from_RgV(&l[0], gel(data,1));
+     for (i = 2; i <= nl; i++) dblV_from_RgV(&l[i-1], gel(data, i));
+   }
+@@ -1188,7 +1189,7 @@ gtodblList(GEN data, long flags)
+     L->nb = cplx? nl: nl/2;
+     for (i=0; i < L->nb; i+=2)
+       if (l[i+1].nb) break;
+-    if (i >= L->nb) { pari_free(l); return NULL; }
++    if (i >= L->nb) { pari_scratch_free(l); return NULL; }
+     L->xsml = L->xbig = l[i  ].d[0];
+     L->ysml = L->ybig = l[i+1].d[0];
+     for (; i < L->nb; i+=2)
+@@ -1302,7 +1303,7 @@ plotrecthin(void *E, GEN(*eval)(void*, GEN), GEN a, GEN b, ulong flags,
+ 
+   ncoords = cplx? 2*nl: nl;
+   nbpoints = recur? N << RECUR_MAXDEPTH: N;
+-  pl=(dblPointList*) pari_malloc(ncoords*sizeof(dblPointList));
++  pl=(dblPointList*) pari_scratch_malloc(ncoords*sizeof(dblPointList));
+   /* set [xy]sml,[xy]big to default values */
+   if (param)
+   {
+@@ -1316,7 +1317,7 @@ plotrecthin(void *E, GEN(*eval)(void*, GEN), GEN a, GEN b, ulong flags,
+   pl[0].ybig =-INF;
+   for (i = 0; i < ncoords; i++)
+   {
+-    pl[i].d = (double*)pari_malloc((nbpoints+1)*sizeof(double));
++    pl[i].d = (double*)pari_scratch_malloc((nbpoints+1)*sizeof(double));
+     pl[i].nb=0;
+   }
+   dx = divru(gtofp(gsub(b,a),prec), N-1);
+@@ -1636,8 +1637,8 @@ plotrecthrawin(GEN fmt, PARI_plot *W, long ne, dblPointList *data, long flags)
+       rectlines0(ne, x.d, y.d, y.nb, 0);
+     }
+   }
+-  for (i--; i>=0; i--) pari_free(data[i].d);
+-  pari_free(data);
++  for (i--; i>=0; i--) pari_scratch_free(data[i].d);
++  pari_scratch_free(data);
+ 
+   if (W)
+   {
+@@ -1916,7 +1917,7 @@ gen_draw(struct plot_eng *eng, GEN w, GEN x, GEN y, double xs, double ys)
+           double *pty = RoMPys(R);
+           long     nb = RoMPcnt(R);
+           struct plot_points *points =
+-            (struct plot_points *) pari_malloc(sizeof(*points)*nb);
++            (struct plot_points *) pari_scratch_malloc(sizeof(*points)*nb);
+           for(j=0;j<nb;j++)
+           {
+             points[j].x = DTOL((ptx[j]+x0)*xs);
+@@ -1924,7 +1925,7 @@ gen_draw(struct plot_eng *eng, GEN w, GEN x, GEN y, double xs, double ys)
+           }
+           eng->sc(data,col);
+           eng->mp(data, nb, points);
+-          pari_free(points);
++          pari_scratch_free(points);
+           break;
+         }
+       case ROt_ML:
+@@ -1933,7 +1934,7 @@ gen_draw(struct plot_eng *eng, GEN w, GEN x, GEN y, double xs, double ys)
+           double *pty = RoMLys(R);
+           long     nb = RoMLcnt(R);
+           struct plot_points *points =
+-            (struct plot_points *) pari_malloc(sizeof(*points)*nb);
++            (struct plot_points *) pari_scratch_malloc(sizeof(*points)*nb);
+           for(j=0;j<nb;j++)
+           {
+             points[j].x = DTOL((ptx[j]+x0)*xs);
+@@ -1941,7 +1942,7 @@ gen_draw(struct plot_eng *eng, GEN w, GEN x, GEN y, double xs, double ys)
+           }
+           eng->sc(data,col);
+           eng->ml(data, nb, points);
+-          pari_free(points);
++          pari_scratch_free(points);
+           break;
+         }
+       case ROt_ST:
+--- a/src/language/es.c
++++ b/src/language/es.c
+@@ -237,11 +237,14 @@ init_filtre(filtre_t *F, Buffer *buf)
+ Buffer *
+ new_buffer(void)
+ {
+-  Buffer *b = (Buffer*) pari_malloc(sizeof(Buffer));
++  Buffer *b;
++  BLOCK_SIGINT_START
++  b = (Buffer*) pari_malloc(sizeof(Buffer));
+   b->len = 1024;
+   b->buf = (char*)pari_malloc(b->len);
+   b->buf[0] = 0;
+   push_buffer(b);
++  BLOCK_SIGINT_END
+   return b;
+ }
+ /* delete; also the newer ones, which an error caught by iferr() left behind */
+--- a/src/modules/stark.c
++++ b/src/modules/stark.c
+@@ -928,11 +928,11 @@ static int**
+ InitMatAn(long n, long deg, long flag)
+ {
+   long i, j;
+-  int *a, **A = (int**)pari_malloc((n+1)*sizeof(int*));
++  int *a, **A = (int**)pari_scratch_malloc((n+1)*sizeof(int*));
+   A[0] = NULL;
+   for (i = 1; i <= n; i++)
+   {
+-    a = (int*)pari_malloc(deg*sizeof(int));
++    a = (int*)pari_scratch_malloc(deg*sizeof(int));
+     A[i] = a; a[0] = (i == 1 || flag);
+     for (j = 1; j < deg; j++) a[j] = 0;
+   }
+@@ -944,8 +944,8 @@ FreeMat(int **A, long n)
+ {
+   long i;
+   for (i = 0; i <= n; i++)
+-    if (A[i]) pari_free((void*)A[i]);
+-  pari_free((void*)A);
++    if (A[i]) pari_scratch_free((void*)A[i]);
++  pari_scratch_free((void*)A);
+ }
+ 
+ /* initialize Coeff reduction */
+@@ -957,11 +957,11 @@ InitReduction(long d, long deg)
+   int **A;
+   GEN polmod, pol;
+ 
+-  A   = (int**)pari_malloc(deg*sizeof(int*));
++  A   = (int**)pari_scratch_malloc(deg*sizeof(int*));
+   pol = polcyclo(d, 0);
+   for (j = 0; j < deg; j++)
+   {
+-    A[j] = (int*)pari_malloc(deg*sizeof(int));
++    A[j] = (int*)pari_scratch_malloc(deg*sizeof(int));
+     polmod = gmodulo(pol_xn(deg+j, 0), pol);
+     Polmod2Coeff(A[j], polmod, deg);
+   }
