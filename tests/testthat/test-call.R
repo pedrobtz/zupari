@@ -12,19 +12,8 @@ test_that("one function of each signature gives what GP gives", {
   ))
   # blocked, or in need of data that is not there: both ways must fail alike
   fails <- c(
-    "alarm",
-    "read",
-    "system",
-    "fileopen",
-    "getenv",
-    "fileflush",
-    "filewrite",
-    "install",
-    "writebin",
-    "kill",
-    "galoisgetpol",
-    "ellmodulareqn",
-    "plotdraw"
+    "alarm", "read", "system", "fileopen", "getenv", "fileflush", "filewrite",
+    "install", "writebin", "kill", "galoisgetpol", "ellmodulareqn", "plotdraw"
   )
   calls <- read_signatures("signatures.tsv")
   for (i in seq_len(nrow(calls))) {
@@ -36,8 +25,7 @@ test_that("one function of each signature gives what GP gives", {
     by_text <- outcome(pari(text))
     by_name <- outcome(do.call(pari_call, c(name, args)))
     by_handle <- outcome(do.call(pari_call, c(name, handles)))
-    failed <- is.character(by_text$value) &&
-      startsWith(by_text$value, "zupari_")
+    failed <- is.character(by_text$value) && startsWith(by_text$value, "zupari_")
     expect_identical(failed, name %in% fails, info = text)
     if (name == "getstack") {
       # the arguments take a part of the stack
@@ -87,14 +75,8 @@ test_that("every signature of the library is tested or listed as unsupported", {
 test_that("R values, handles and text are the same argument", {
   expect_gp(pari_call("gcd", 12, 18L), "gcd(12, 18)")
   expect_gp(pari_call("gcd", "12", pari("18")), "gcd(12, 18)")
-  expect_gp(
-    pari_call("vecsort", c(3, 1, 2), NULL, 4),
-    "vecsort([3, 1, 2], , 4)"
-  )
-  expect_gp(
-    pari_call("matdet", matrix(c(1, 2, 3, 5), 2)),
-    "matdet([1, 3; 2, 5])"
-  )
+  expect_gp(pari_call("vecsort", c(3, 1, 2), NULL, 4), "vecsort([3, 1, 2], , 4)")
+  expect_gp(pari_call("matdet", matrix(c(1, 2, 3, 5), 2)), "matdet([1, 3; 2, 5])")
   expect_gp(pari_call("chinese", list("Mod(2, 3)", "Mod(3, 5)")), "Mod(8, 15)")
   expect_gp(pari_call("concat", list(1, "x"), 2), "[1, x, 2]")
   expect_gp(pari_call("apply", "n -> n^2", 1:3), "[1, 4, 9]")
@@ -106,10 +88,8 @@ test_that("a function that needs text takes it quoted for GP", {
   expect_gp(pari_call("Str", '"2 + 2"'), "\"2 + 2\"")
   expect_gp(pari_call("Str", "2 + 2"), "\"4\"")
   expect_gp(pari_call("strsplit", '"a-b"', '"-"'), "[\"a\", \"b\"]")
-  expect_gp(
-    pari_call("strprintf", '"%.3s|%d"', '"h\u00e9llo"', 5),
-    "strprintf(\"%.3s|%d\", \"h\u00e9llo\", 5)"
-  )
+  expect_gp(pari_call("strprintf", '"%.3s|%d"', '"h\u00e9llo"', 5),
+            "strprintf(\"%.3s|%d\", \"h\u00e9llo\", 5)")
   # a name of a variable is text too, as in GP
   pari("zkill = 5")
   expect_null(pari_call("kill", '"zkill"'))
@@ -131,10 +111,7 @@ test_that("real numbers have the precision of pari_options()", {
     local_pari_options(precision = precision)
     expect_gp(pari_call("exp", 1), "exp(1)")
     expect_gp(pari_call("Pi"), "Pi")
-    expect_gp(
-      pari_call("precision", pari_call("sqrt", 2)),
-      "precision(sqrt(2))"
-    )
+    expect_gp(pari_call("precision", pari_call("sqrt", 2)), "precision(sqrt(2))")
   }
   expect_gp(pari_call("taylor", "1/(1 - x)", "x"), "taylor(1/(1 - x), x)")
 })
@@ -159,14 +136,8 @@ test_that("the number of arguments is checked at both ends", {
   expect_error(pari_call("subst", "x", "x"), class = "zupari_argument_error")
   # more than any function has
   many <- as.list(rep(1, 500))
-  expect_error(
-    do.call(pari_call, c("gcd", many)),
-    class = "zupari_argument_error"
-  )
-  expect_output(
-    expect_null(do.call(pari_call, c("print", many))),
-    strrep("1", 50)
-  )
+  expect_error(do.call(pari_call, c("gcd", many)), class = "zupari_argument_error")
+  expect_output(expect_null(do.call(pari_call, c("print", many))), strrep("1", 50))
 })
 
 test_that("an argument that gives back a second value is refused when given", {
@@ -185,22 +156,8 @@ test_that("a name that is not a function is refused", {
   }
   # a name, and never GP source text, an operator or a helper of PARI
   for (name in list(
-    "",
-    "2",
-    "gcd(1,2)",
-    "gcd ",
-    "_+_",
-    "+",
-    "_.disc",
-    "_parfor_worker",
-    "a.b",
-    "\u00e9",
-    NA_character_,
-    c("gcd", "lcm"),
-    character(),
-    1,
-    NULL,
-    TRUE
+    "", "2", "gcd(1,2)", "gcd ", "_+_", "+", "_.disc", "_parfor_worker", "a.b",
+    "\u00e9", NA_character_, c("gcd", "lcm"), character(), 1, NULL, TRUE
   )) {
     expect_error(pari_call(name, 1), class = "zupari_argument_error")
     expect_error(pari_get("5", name), class = "zupari_argument_error")
@@ -220,28 +177,13 @@ test_that("a helper of PARI cannot be called through call() either", {
 })
 
 test_that("named arguments are refused", {
-  expect_error(
-    pari_call("gcd", x = 12, y = 18),
-    class = "zupari_argument_error"
-  )
+  expect_error(pari_call("gcd", x = 12, y = 18), class = "zupari_argument_error")
   expect_error(pari_call("gcd", 12, y = 18), class = "zupari_argument_error")
 })
 
 test_that("values that do not convert are refused, whatever their place", {
-  for (bad in list(
-    NA,
-    TRUE,
-    FALSE,
-    NA_real_,
-    NaN,
-    Inf,
-    0.5,
-    2^53,
-    1i,
-    sum,
-    factor("a"),
-    Sys.Date()
-  )) {
+  for (bad in list(NA, TRUE, FALSE, NA_real_, NaN, Inf, 0.5, 2^53, 1i, sum,
+                   factor("a"), Sys.Date())) {
     expect_error(pari_call("gcd", bad, 2), class = "zupari_argument_error")
     expect_error(pari_call("gcd", 2, bad), class = "zupari_argument_error")
   }
@@ -301,26 +243,13 @@ test_that("a call never changes the value behind a handle", {
 test_that("pari_get() gives what GP's x.name gives", {
   code <- "bnfinit(x^3 - 2)"
   field <- pari(code)
-  for (name in c(
-    "disc",
-    "clgp",
-    "zk",
-    "no",
-    "cyc",
-    "fu",
-    "reg",
-    "pol",
-    "sign",
-    "r1"
-  )) {
+  for (name in c("disc", "clgp", "zk", "no", "cyc", "fu", "reg", "pol", "sign", "r1")) {
     expect_gp(pari_get(field, name), sprintf("%s.%s", code, name))
   }
   curve <- pari("ellinit([0, -1, 1, -10, -20])")
   for (name in c("a2", "a4", "disc", "j")) {
-    expect_gp(
-      pari_get(curve, name),
-      sprintf("ellinit([0, -1, 1, -10, -20]).%s", name)
-    )
+    expect_gp(pari_get(curve, name),
+              sprintf("ellinit([0, -1, 1, -10, -20]).%s", name))
   }
   # text, and a value that is not a structure
   expect_gp(pari_get("quadgen(5)", "disc"), "5")

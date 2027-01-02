@@ -7,13 +7,9 @@ test_that("no GP function reads a file", {
   on.exit(unlink(secret))
   path <- normalizePath(secret, "/")
   reads <- c(
-    "read(\"%s\")",
-    "readvec(\"%s\")",
-    "readstr(\"%s\")",
-    "fileopen(\"%s\")",
-    "fileopen(\"%s\", \"r\")",
-    "filereadstr(fileopen(\"%s\"))",
-    "fileread(fileopen(\"%s\"))",
+    "read(\"%s\")", "readvec(\"%s\")", "readstr(\"%s\")",
+    "fileopen(\"%s\")", "fileopen(\"%s\", \"r\")",
+    "filereadstr(fileopen(\"%s\"))", "fileread(fileopen(\"%s\"))",
     "\\r %s",
     "iferr(read(\"%s\"), E, error(E))",
     "default(path, \"/\"); read(\"%s\")"
@@ -26,10 +22,7 @@ test_that("no GP function reads a file", {
     expect_no_match(c(conditionMessage(e), printed), "4711")
   }
   # a file it cannot open looks the same: no one learns which names exist
-  there <- tryCatch(
-    pari(sprintf("read(\"%s\")", path)),
-    error = conditionMessage
-  )
+  there <- tryCatch(pari(sprintf("read(\"%s\")", path)), error = conditionMessage)
   gone <- tryCatch(pari("read(\"/no/such\")"), error = conditionMessage)
   expect_identical(there, gone)
 })
@@ -50,16 +43,11 @@ test_that("no GP function makes, changes or removes a file", {
   on.exit(setwd(old), add = TRUE, after = FALSE)
   writeLines("KEEP", "kept")
   writes <- c(
-    "write(\"%s\", 1)",
-    "write1(\"%s\", 1)",
-    "writetex(\"%s\", 1)",
-    "writebin(\"%s\", 1)",
-    "writebin(\"%s\")",
-    "fileopen(\"%s\", \"w\")",
-    "fileopen(\"%s\", \"a\")",
+    "write(\"%s\", 1)", "write1(\"%s\", 1)", "writetex(\"%s\", 1)",
+    "writebin(\"%s\", 1)", "writebin(\"%s\")",
+    "fileopen(\"%s\", \"w\")", "fileopen(\"%s\", \"a\")",
     "filewrite(fileopen(\"%s\", \"w\"), \"x\")",
-    "\\l %s",
-    "default(logfile, \"%s\"); default(log, 1)",
+    "\\l %s", "default(logfile, \"%s\"); default(log, 1)",
     "default(psfile, \"%s\"); psplothraw([1, 2], [1, 2])"
   )
   for (name in c("made", "kept")) {
@@ -68,15 +56,9 @@ test_that("no GP function makes, changes or removes a file", {
     }
   }
   # the default names: pari.log and pari.ps
-  for (code in c(
-    "default(log, 1)",
-    "default(log, 3)",
-    "\\l",
-    "psplothraw([1, 2], [1, 2])",
-    "psploth(x = 0, 1, x)",
-    "plothraw([1, 2], [1, 2])",
-    "ploth(x = 0, 1, x)"
-  )) {
+  for (code in c("default(log, 1)", "default(log, 3)", "\\l",
+                 "psplothraw([1, 2], [1, 2])", "psploth(x = 0, 1, x)",
+                 "plothraw([1, 2], [1, 2])", "ploth(x = 0, 1, x)")) {
     utils::capture.output(
       expect_error(pari(code), class = "zupari_error", info = code)
     )
@@ -94,10 +76,8 @@ test_that("exporting a plot returns text and makes no file", {
   on.exit(setwd(old), add = TRUE, after = FALSE)
   svg <- gp("plothrawexport(\"svg\", [1, 2], [1, 2])")
   expect_match(svg, "<svg", fixed = TRUE)
-  expect_error(
-    pari("write(\"p.svg\", plothrawexport(\"svg\", [1, 2], [1, 2]))"),
-    class = "zupari_e_ARCH_error"
-  )
+  expect_error(pari("write(\"p.svg\", plothrawexport(\"svg\", [1, 2], [1, 2]))"),
+               class = "zupari_e_ARCH_error")
   expect_identical(list.files(all.files = TRUE, no.. = TRUE), character())
 })
 
@@ -124,16 +104,8 @@ test_that("no GP function starts a program", {
   marker <- normalizePath(tempfile("marker"), "/", mustWork = FALSE)
   run <- paste0("echo ran > ", marker)
   codes <- c(
-    sprintf(
-      c(
-        "system(\"%s\")",
-        "extern(\"%s\")",
-        "externstr(\"%s\")",
-        "fileextern(\"%s\")",
-        "fileextern(\"%s\", \"w\")"
-      ),
-      run
-    ),
+    sprintf(c("system(\"%s\")", "extern(\"%s\")", "externstr(\"%s\")",
+              "fileextern(\"%s\")", "fileextern(\"%s\", \"w\")"), run),
     sprintf("default(prettyprinter, \"%s\")", run),
     sprintf("default(help, \"%s\")", run),
     "default(output, 3); 1/3; \\B",
@@ -179,33 +151,19 @@ test_that("what is blocked as GP text is blocked by name", {
   on.exit(Sys.unsetenv("ZUPARI_SECRET"), add = TRUE)
   run <- '"echo ran > made"'
   calls <- list(
-    list("read", '"kept"'),
-    list("readvec", '"kept"'),
-    list("readstr", '"kept"'),
-    list("read"),
-    list("fileopen", '"kept"'),
-    list("fileopen", '"made"', '"w"'),
-    list("write", '"made"', 1),
-    list("write1", '"kept"', 1),
-    list("writetex", '"made"', 1),
-    list("writebin", '"made"', 1),
+    list("read", '"kept"'), list("readvec", '"kept"'), list("readstr", '"kept"'),
+    list("read"), list("fileopen", '"kept"'), list("fileopen", '"made"', '"w"'),
+    list("write", '"made"', 1), list("write1", '"kept"', 1),
+    list("writetex", '"made"', 1), list("writebin", '"made"', 1),
     list("default", '"log"', 1),
-    list("default", '"secure"', 0),
-    list("default", '"prettyprinter"', run),
-    list("system", run),
-    list("extern", run),
-    list("externstr", run),
-    list("fileextern", run),
-    list("fileextern", run, '"w"'),
-    list("install", '"addii"', '"GG"'),
-    list("alarm", 1),
-    list("getenv", '"ZUPARI_SECRET"'),
-    list("input"),
-    list("psplothraw", "[1, 2]", "[1, 2]"),
-    list("plothraw", "[1, 2]", "[1, 2]"),
+    list("default", '"secure"', 0), list("default", '"prettyprinter"', run),
+    list("system", run), list("extern", run), list("externstr", run),
+    list("fileextern", run), list("fileextern", run, '"w"'),
+    list("install", '"addii"', '"GG"'), list("alarm", 1),
+    list("getenv", '"ZUPARI_SECRET"'), list("input"),
+    list("psplothraw", "[1, 2]", "[1, 2]"), list("plothraw", "[1, 2]", "[1, 2]"),
     # by way of a function that calls another
-    list("call", "system", list(run)),
-    list("apply", "system", list(run)),
+    list("call", "system", list(run)), list("apply", "system", list(run)),
     list("eval", '"system(\\"echo ran > made\\")"')
   )
   for (args in calls) {

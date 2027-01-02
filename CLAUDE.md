@@ -82,8 +82,7 @@ The native layer is C in three parts that do not mix:
   `src/ticker.c` is its timer, and has neither.
 - `src/init.c`, `src/gen.c`: the `.Call` routines. They include R's headers
   and `bridge.h`, and no PARI header. Each returns `list(value, error)`, and
-  `native()` in `R/errors.R`, which makes every `.Call`, raises the error, so nothing
-  in C jumps.
+  `reply()` in `R/errors.R` raises the error, so nothing in C jumps.
 
 Every entry into PARI goes through `zp_run()`: it catches PARI's errors, gives
 the PARI stack back on every exit and refuses a nested call. So R's jumps and

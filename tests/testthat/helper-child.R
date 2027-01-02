@@ -5,7 +5,13 @@ child_r <- function(script, frame = parent.frame()) {
   path <- getNamespaceInfo("zupari", "path")
   dev <- exists(".__DEVTOOLS__", asNamespace("zupari"), inherits = FALSE)
   load <- if (dev) {
-    bquote(pkgload::load_all(.(path), compile = FALSE, quiet = TRUE))
+    bquote(
+      getExportedValue("pkgload", "load_all")(
+        .(path),
+        compile = FALSE,
+        quiet = TRUE
+      )
+    )
   } else {
     bquote(library(zupari, lib.loc = .(dirname(path))))
   }

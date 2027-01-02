@@ -72,7 +72,7 @@ Ops.zupari_gen <- function(e1, e2) {
   }
   args <- if (missing(e2)) list(e1) else list(e1, e2)
   if (name == "+" && length(args) == 1L) {
-    return(native(zupari_check, e1, call = call))
+    return(reply(.Call(zupari_check, e1), call))
   }
   operate(name, args, call)
 }
@@ -91,11 +91,7 @@ Math.zupari_gen <- function(x, ...) {
     trunc = "truncate",
     stop_zupari(
       "argument",
-      paste0(
-        "`",
-        .Generic,
-        "()` is not defined for PARI values: use pari_call()"
-      ),
+      paste0("`", .Generic, "()` is not defined for PARI values: use pari_call()"),
       call
     )
   )
@@ -104,5 +100,5 @@ Math.zupari_gen <- function(x, ...) {
 
 operate <- function(name, args, call) {
   args <- lapply(args, check_value, call)
-  native(zupari_operate, name, args, Cstack_info(), call = call)
+  reply(.Call(zupari_operate, name, args, Cstack_info()), call)
 }

@@ -2,23 +2,11 @@
 
 test_that("each PARI error has the class of its PARI name", {
   cases <- c(
-    "1 / 0",
-    "hammingweight(I)",
-    "contfrac(1, [], -1)",
-    "error(\"mine\")",
-    "[1, 2][3]",
-    "rnfinit(nfinit(x), y^2 - 2)",
-    "polroots(Pol(0))",
-    "exp(10^30)",
-    "system(\"true\")",
-    "nosuchfunction(1)",
-    "[1,2] + [1,2,3]",
-    "sqrt(Mod(3, 7))",
-    "fileclose(3)",
-    "nfinit(x^2)",
-    "polrootsmod(x^2, 6)",
-    "gcd(1.5, Mod(1, 3))",
-    "vectorsmall(10^10)"
+    "1 / 0", "hammingweight(I)", "contfrac(1, [], -1)", "error(\"mine\")",
+    "[1, 2][3]", "rnfinit(nfinit(x), y^2 - 2)", "polroots(Pol(0))",
+    "exp(10^30)", "system(\"true\")", "nosuchfunction(1)", "[1,2] + [1,2,3]",
+    "sqrt(Mod(3, 7))", "fileclose(3)", "nfinit(x^2)", "polrootsmod(x^2, 6)",
+    "gcd(1.5, Mod(1, 3))", "vectorsmall(10^10)"
   )
   seen <- character()
   for (case in cases) {
@@ -27,12 +15,7 @@ test_that("each PARI error has the class of its PARI name", {
     e <- tryCatch(pari(case), error = identity)
     expect_identical(
       class(e),
-      c(
-        paste0("zupari_", name, "_error"),
-        "zupari_error",
-        "error",
-        "condition"
-      ),
+      c(paste0("zupari_", name, "_error"), "zupari_error", "error", "condition"),
       info = case
     )
     expect_true(nzchar(conditionMessage(e)), info = case)
@@ -74,10 +57,8 @@ test_that("an error leaves no variable or definition half done", {
 test_that("code that resizes PARI's stack is abandoned, with its own class", {
   old <- pari_options()
   on.exit(do.call(pari_options, old))
-  expect_error(
-    pari("default(parisize, \"9M\"); 1"),
-    class = "zupari_resized_error"
-  )
+  expect_error(pari("default(parisize, \"9M\"); 1"),
+               class = "zupari_resized_error")
   expect_identical(pari_options()$stack, 9e6)
   expect_identical(gp("1 + 1"), "2")
 })

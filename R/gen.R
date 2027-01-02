@@ -41,7 +41,7 @@ print.zupari_gen <- function(x, ...) {
 }
 
 gen_text <- function(x, call) {
-  text <- native(zupari_text, x, Cstack_info(), call = call)
+  text <- reply(.Call(zupari_text, x, Cstack_info()), call)
   if (!validUTF8(text)) {
     Encoding(text) <- "bytes"
   }

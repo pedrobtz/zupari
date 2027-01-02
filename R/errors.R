@@ -1,8 +1,6 @@
-# The one way into the native code. Every routine returns list(value, error), and
-# the error is raised here, when no PARI code is running. `error` is NULL or
-# c(class, message).
-native <- function(routine, ..., call) {
-  x <- .Call(routine, ...)
+# Every native routine returns list(value, error), and the error is raised here,
+# when no PARI code is running. `error` is NULL or c(class, message).
+reply <- function(x, call) {
   error <- x[[2L]]
   if (is.null(error)) {
     return(x[[1L]])

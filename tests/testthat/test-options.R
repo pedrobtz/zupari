@@ -49,52 +49,19 @@ test_that("handles survive a change of the stack", {
 
 test_that("values that are not sizes or digits are refused", {
   before <- pari_options()
-  bad <- list(
-    NA,
-    NA_real_,
-    NaN,
-    Inf,
-    -1,
-    0,
-    9999,
-    1e6 + 0.5,
-    2^53 + 2,
-    "64MB",
-    "-1M",
-    "",
-    "1.5M",
-    "M",
-    NA_character_,
-    "1e6",
-    c(1e6, 2e6),
-    numeric(),
-    TRUE,
-    list(1e6),
-    "1M\n"
-  )
+  bad <- list(NA, NA_real_, NaN, Inf, -1, 0, 9999, 1e6 + 0.5, 2^53 + 2,
+              "64MB", "-1M", "", "1.5M", "M", NA_character_, "1e6",
+              c(1e6, 2e6), numeric(), TRUE, list(1e6), "1M\n")
   for (x in bad) {
     expect_error(pari_options(stack = x), class = "zupari_argument_error")
     expect_error(pari_options(stack_max = x), class = "zupari_argument_error")
   }
-  for (x in list(
-    0,
-    -1,
-    1.5,
-    NA,
-    Inf,
-    1e9 + 1,
-    .Machine$integer.max + 1,
-    "38",
-    c(1, 2),
-    numeric(),
-    TRUE
-  )) {
+  for (x in list(0, -1, 1.5, NA, Inf, 1e9 + 1, .Machine$integer.max + 1, "38",
+                 c(1, 2), numeric(), TRUE)) {
     expect_error(pari_options(precision = x), class = "zupari_argument_error")
   }
-  expect_error(
-    pari_options(stack = "2M", stack_max = "1M"),
-    class = "zupari_argument_error"
-  )
+  expect_error(pari_options(stack = "2M", stack_max = "1M"),
+               class = "zupari_argument_error")
   expect_error(pari_options(stack_max = "1M"), class = "zupari_argument_error")
   expect_identical(pari_options(), before)
 })
@@ -102,10 +69,7 @@ test_that("values that are not sizes or digits are refused", {
 test_that("a stack the system cannot give is lowered, with a warning", {
   old <- pari_options()
   on.exit(do.call(pari_options, old))
-  said <- utils::capture.output(
-    pari_options(stack_max = 2^53),
-    type = "message"
-  )
+  said <- utils::capture.output(pari_options(stack_max = 2^53), type = "message")
   skip_if(pari_options()$stack_max >= 2^53, "this system gives 8 petabytes")
   expect_match(said, "not enough memory", all = FALSE)
   expect_identical(gp("1 + 1"), "2")

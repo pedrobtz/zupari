@@ -8,5 +8,5 @@
 #' @examples
 #' pari_version()
 pari_version <- function() {
-  package_version(native(zupari_version, call = sys.call()))
+  package_version(reply(.Call(zupari_version), sys.call()))
 }

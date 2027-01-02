@@ -38,30 +38,21 @@ test_that("nothing reaches the process's own stdout", {
   # is left for the child's stdout.
   script <- tempfile(fileext = ".R")
   on.exit(unlink(script))
-  writeLines(
-    c(
-      sprintf(".libPaths(%s)", paste(deparse(.libPaths()), collapse = "")),
-      sprintf(
-        "invisible(loadNamespace('zupari', lib.loc = %s))",
-        deparse(dirname(getNamespaceInfo("zupari", "path")))
-      ),
-      "text <- textConnection('kept', 'w'); sink(text)",
-      "zupari::pari('print(\"PAST-R\"); print1(1); warning(2)')",
-      "sink(); close(text)",
-      "stopifnot(identical(kept[1], 'PAST-R'))",
-      "cat('done\\n')"
-    ),
-    script
-  )
+  writeLines(c(
+    sprintf(".libPaths(%s)", paste(deparse(.libPaths()), collapse = "")),
+    sprintf("invisible(loadNamespace('zupari', lib.loc = %s))",
+            deparse(dirname(getNamespaceInfo("zupari", "path")))),
+    "text <- textConnection('kept', 'w'); sink(text)",
+    "zupari::pari('print(\"PAST-R\"); print1(1); warning(2)')",
+    "sink(); close(text)",
+    "stopifnot(identical(kept[1], 'PAST-R'))",
+    "cat('done\\n')"
+  ), script)
   skip_if(
     !file.exists(file.path(getNamespaceInfo("zupari", "path"), "Meta")),
     "the package is loaded from source, not installed"
   )
-  out <- system2(
-    file.path(R.home("bin"), "Rscript"),
-    c("--vanilla", script),
-    stdout = TRUE,
-    stderr = FALSE
-  )
+  out <- system2(file.path(R.home("bin"), "Rscript"), c("--vanilla", script),
+                 stdout = TRUE, stderr = FALSE)
   expect_identical(out, "done")
 })
