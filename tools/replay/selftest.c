@@ -399,6 +399,39 @@ any_moment(void)
   for (i = 0; i < N; i++) free(want[i]);
   return good && hits > 50;
 }
+
+/* getheap() counts PARI's blocks. w takes a few milliseconds to copy. */
+static int
+no_copy_behind(void)
+{
+  static const char *work[] = {
+    "while(1,v=w)", "while(1,my(a=w);a[1]=0)", "while(1,M[1,]=w)",
+    "while(1,v=List();for(i=1,9,listput(v,w));listinsert(v,w,1))"
+  };
+  const char *text;
+  char before[40];
+  int i, k, good = 1;
+  evaluate("w=vector(1000,i,2^(64*1000+i));M=matrix(2,1000);v=0", &text);
+  for (k = 0; k < (int)(sizeof(work)/sizeof(*work)) && good; k++)
+  {
+    for (i = 0; i < 41 && good; i++)
+    {
+      good = interrupt_after(1e-3 * (5 + i % 17))
+             && evaluate(work[k], &text) == ZP_INTERRUPTED;
+      interrupt_done();
+      good = good && evaluate("v=0;M[1,]=vector(1000);getheap()[1]", &text) == ZP_OK;
+      if (!good) break;
+      if (i == 0) snprintf(before, sizeof(before), "%s", text);
+      else if (strcmp(before, text))
+      {
+        fprintf(stderr, "  %s: %s blocks, then %s\n", work[k], before, text);
+        good = 0;
+      }
+    }
+  }
+  evaluate("w=M=0", &text);
+  return good;
+}
 #endif
 
 /* name(12, 18), or as many of the two as n says */
@@ -582,6 +615,7 @@ main(void)
   check(stops(loops[0]), "interrupt: in another thread");
   to_itself = 0;
   check(any_moment(), "interrupt: at any moment");
+  check(no_copy_behind(), "interrupted assignments leave no copy behind");
   signal(SIGINT, SIG_IGN);
   (void)interrupt_after(0.05);
   check(gives("for(i=1,10^7,);2", "2"), "interrupt: ignored where the host ignores it");

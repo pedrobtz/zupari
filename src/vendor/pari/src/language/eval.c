@@ -105,7 +105,9 @@ typedef struct var_cell {
 static void
 new_val_cell(entree *ep, GEN x, char flag)
 {
-  var_cell *v = (var_cell*) pari_malloc(sizeof(var_cell));
+  var_cell *v;
+  BLOCK_SIGINT_START
+  v = (var_cell*) pari_malloc(sizeof(var_cell));
   v->value  = (GEN)ep->value;
   v->prev   = (var_cell*) ep->pvalue;
   v->flag   = flag;
@@ -118,6 +120,7 @@ new_val_cell(entree *ep, GEN x, char flag)
   /* Do this last. In case the clone is <C-C>'ed before completion ! */
   ep->pvalue= (char*)v;
   ep->valence=EpVAR;
+  BLOCK_SIGINT_END
 }
 
 /* kill ep->value and replace by preceding one, poped from value stack */
@@ -195,8 +198,10 @@ changevalue(entree *ep, GEN x)
   else
   {
     GEN old_val = (GEN) ep->value; /* beware: gunclone_deep may destroy old x */
+    BLOCK_SIGINT_START
     ep->value = (void *) gclone(x);
     if (v->flag == COPY_VAL) gunclone_deep(old_val); else v->flag = COPY_VAL;
+    BLOCK_SIGINT_END
   }
 }
 
@@ -206,8 +211,10 @@ copyvalue(entree *ep)
   var_cell *v = (var_cell*) ep->pvalue;
   if (v && v->flag != COPY_VAL)
   {
+    BLOCK_SIGINT_START
     ep->value = (void*) gclone((GEN)ep->value);
     v->flag = COPY_VAL;
+    BLOCK_SIGINT_END
   }
   return (GEN) ep->value;
 }
@@ -346,9 +353,11 @@ change_compo(matcomp *c, GEN res)
     if (lg(res) != lg(p)) pari_err_DIM("matrix row assignment");
     for (i=1; i<lg(p); i++)
     {
-      GEN p1 = gcoeff(p,c->full_row,i); /* Protect against SIGINT */
+      GEN p1 = gcoeff(p,c->full_row,i);
+      BLOCK_SIGINT_START
       gcoeff(p,c->full_row,i) = gclone(gel(res,i));
       if (isclone(p1)) gunclone_deep(p1);
+      BLOCK_SIGINT_END
     }
     return;
   }
@@ -358,9 +367,11 @@ change_compo(matcomp *c, GEN res)
     if (lg(res) != lg(*pt)) pari_err_DIM("matrix col assignment");
   }
 
-  po = *pt; /* Protect against SIGINT */
+  po = *pt;
+  BLOCK_SIGINT_START
   *pt = gclone(res);
   gunclone_deep(po);
+  BLOCK_SIGINT_END
 }
 
 /***************************************************************************
@@ -396,8 +407,10 @@ changelex(long vn, GEN x)
 {
   struct var_lex *v=var+s_var.n+vn;
   GEN old_val = v->value;
+  BLOCK_SIGINT_START
   v->value = gclone(x);
   if (v->flag == COPY_VAL) gunclone_deep(old_val); else v->flag = COPY_VAL;
+  BLOCK_SIGINT_END
 }
 
 INLINE GEN
@@ -406,8 +419,10 @@ copylex(long vn)
   struct var_lex *v = var+s_var.n+vn;
   if (v->flag!=COPY_VAL && v->flag!=REF_VAL)
   {
+    BLOCK_SIGINT_START
     v->value = gclone(v->value);
     v->flag  = COPY_VAL;
+    BLOCK_SIGINT_END
   }
   return v->value;
 }

@@ -267,3 +267,18 @@ Patches, in the order applied:
 
   Test: selftest "an error that is caught leaves interrupts unblocked".
 
+
+0023-no-copy-without-an-owner.patch
+  An interrupt leaves no copy without an owner.
+
+  A value is assigned by copying it and then storing the copy. An interrupt between
+  the two, which takes as long as the copy, lost the copy for good: 30 interrupts of
+  v = w, for a w of 60 MB, lost 560 MB. Copies to variables, to parts of them and to
+  lists now happen in a section that interrupts wait for. Temporary copies that an
+  algorithm of PARI makes for itself are still lost, as they are after an error.
+
+  listinsert() makes its copy before it moves the other elements, because the copy can
+  fail.
+
+  Test: selftest "interrupted assignments leave no copy behind".
+

@@ -27,7 +27,8 @@ reply <- function(x, call) {
       )
     ))
   }
-  environment(gone) <- baseenv()
+  # The name keeps R from reporting, at the next load, that zupari replaces them.
+  environment(gone) <- structure(new.env(parent = baseenv()), name = "zupari")
   for (generic in getNamespaceInfo("zupari", "S3methods")[, 1L]) {
     registerS3method(generic, "zupari_gen", gone, envir = baseenv())
   }

@@ -1,6 +1,6 @@
 d22401d85ebf5a59cfd6870b29d9bc0bc1fb0caaa78344d0d26c970027060c97  src/vendor/pari/AUTHORS
 8177f97513213526df2cf6184d8ff986c675afb514d4e68a404010521b880643  src/vendor/pari/COPYING
-1d030ee8c8a6f5225958d5a948c741233391d04e55333e46da2cfa53d30cfc14  src/vendor/pari/PROVENANCE
+4cce3c60eed438903b9c5dbc090de9972d581b8bc35bc00969206248677e29fe  src/vendor/pari/PROVENANCE
 82c151d467340d6bb35bd3e22aa630c4321fb38fe2624c36cb1ab3c8324f511b  src/vendor/pari/generated/mpinl.h
 af351b985c056ae5f27580b9291a33881b9e68c2d3e914ea92d4f8e1263e2862  src/vendor/pari/generated/mpker.c
 17678049943f2864095a218482a9cf407d523f75069d6034c040fbd4518906ae  src/vendor/pari/generated/paricfg.h
@@ -74,7 +74,7 @@ b4878a2d21da6ebabdee36ff4713aa1232aecc0a64c9fff4634795d31898f439  src/vendor/par
 86e0ace0820a5beebc60562f3bed592d0cd36904f8b62db2d24dd712cfe6ed9c  src/vendor/pari/src/basemath/factcyclo.c
 e5ffb80e5fc50c986267aa77007b015f0295e888c5cb624cb8bae9f812facc20  src/vendor/pari/src/basemath/galconj.c
 c30945e221f5eb2b55c09a6f5de12ffffc322487181ae877a40ec4c6f2c31d9e  src/vendor/pari/src/basemath/gen1.c
-3171f89628b0f0f042a8c4c831e941438507e87778982adc36e9b66a8ea8c2a6  src/vendor/pari/src/basemath/gen2.c
+ad5976d8aabc9ddd984f6aa866ad718373dfa90f82e501e3beb95bb88418f9a6  src/vendor/pari/src/basemath/gen2.c
 18d5a1a71092a74614c537c6ef83787a95a0e6816a3a6203e98dafc47ec6f29f  src/vendor/pari/src/basemath/gen3.c
 4e740d02e7828a25f1f39195cff32f9d72c16766d28e3f0e98d88ade90f28a24  src/vendor/pari/src/basemath/grossenchar.c
 427a899d97eac59e5951268e46b71332ef003913705da90c999cc56b950f6122  src/vendor/pari/src/basemath/hgm.c
@@ -150,7 +150,7 @@ e9aa893406a5a5ccd75ae46378247b63c96f5275aae22f88fc1eaf88cac7635d  src/vendor/par
 90d493db9881c930136d9c9fc1cdbcbedcaa68cfdc3f5ab677d42d40890f0fa4  src/vendor/pari/src/language/default.c
 01a2d8c137dbca1dd964f853ec933215cea7610d152ff2054674e99aba120697  src/vendor/pari/src/language/default.h
 066bdf369262f4f5bdfeb63265e8b352a89e293030b828263caebd25d0eaaece  src/vendor/pari/src/language/es.c
-bcb29d4bd2f7bf01ae59c2c707acc0d44343d53fda639876c05b0561981e806b  src/vendor/pari/src/language/eval.c
+74d294cecc1f049190443e00cd7eddc9a83f588f1f17aeed53cac0910b704049  src/vendor/pari/src/language/eval.c
 e392a10174ec7fbe718d80d7bed7b0689015c5fcdf7131857fa98a3487361446  src/vendor/pari/src/language/forprime.c
 7935994be11a756b396a192757963843352b074ef270e3fb8746b3afa39395e0  src/vendor/pari/src/language/gplib.c
 4bd727122ce99981e140ce686f65fb21cea67a6f7c39d3f7416eb6e8550a2ba8  src/vendor/pari/src/language/hash.c

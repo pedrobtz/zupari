@@ -2785,6 +2785,7 @@ listput(GEN L, GEN x, long index)
   z = list_data(L);
   l = z? lg(z): 1;
 
+  BLOCK_SIGINT_START
   x = gclone(x);
   if (!index || index >= l)
   {
@@ -2796,7 +2797,8 @@ listput(GEN L, GEN x, long index)
     gunclone_deep( gel(z, index) );
   gel(z,index) = x;
   z[0] = evaltyp(t_VEC) | evallg(l); /*must be after gel(z,index) is set*/
-  return gel(z,index);
+  BLOCK_SIGINT_END
+  return x;
 }
 
 GEN
@@ -2819,10 +2821,11 @@ listinsert(GEN L, GEN x, long index)
   if (index > l) index = l;
   ensure_nb(L, l);
   BLOCK_SIGINT_START
+  x = gclone(x); /* first: it can fail */
   z = list_data(L);
   for (i=l; i > index; i--) gel(z,i) = gel(z,i-1);
   z[0] = evaltyp(t_VEC) | evallg(l+1);
-  gel(z,index) = gclone(x);
+  gel(z,index) = x;
   BLOCK_SIGINT_END
   return gel(z,index);
 }

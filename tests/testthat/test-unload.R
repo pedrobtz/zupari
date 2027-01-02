@@ -37,7 +37,10 @@ test_that("a handle raises an error once the package is unloaded", {
     invisible(gc())
 
     # a new start knows its own handles only
-    library(zupari, lib.loc = .(lib))
+    withCallingHandlers(
+      library(zupari, lib.loc = .(lib)),
+      message = function(m) stop("loading again says: ", conditionMessage(m))
+    )
     y <- pari("[2^100, x]")
     testthat::test_that("dead", expect_dead(x))
     cat("again", as.character(y), "\n")
